@@ -8,6 +8,11 @@ Numbers follow the revised manuscript on 29 November 2026. Historical filenames
 are unchanged: `Figure6_17MPU` is current Figure 7, `Figure7_17MQV` is current
 Figure 8, and the `table4` validator checks current Table 3.
 
+The [30 November audit](REPRODUCTION_AUDIT.md) records the result for every
+figure and table. Public-input replays now also cover Figure 5 e–h, the retained
+event-array route for Table 5, and Supplementary Table 2. Map layouts and full
+Q1 spatial rendering still have the specific gaps listed there.
+
 Figure 9 uses the four-panel heatmap adopted on 29 November 2026, with the
 same frozen display CSV as the archived v10 dot plot. This directory includes
 the final `ppt_layout_v8` renderer, its helper and the case-summary script. The separate attachment
@@ -131,25 +136,27 @@ names are in [Published components](../DATA_RELEASES.md).
 | Figures 1, 4 | Author PowerPoint sources, outside verified C | PowerPoint export | Workflow diagrams; no public scripted entry yet |
 | Figure 2 | S + R + original vector basemaps/hillshades/terrain | Repository `src/plot_figure2_crop_types.py --mag2020 --mqv`; [map inputs](PATHS_AND_INPUTS.md) | Study-area PDF; extra assets and map environment needed |
 | Figure 3 | S + R + frozen upper PDF and grid parquet files | Repository `src/figure3_burst_geometry.py --out reproduced/figure3` | Burst PDF; map environment and extra assets needed |
-| Figure 5 e–h | C + S | `python src/figure5_crop_timeseries.py --out reproduced/figure5_curves --extra-series experiments/figure5-layout-20261123/annual_crops_20261125/results --natural-series experiments/figure5-eight-classes-20261125 --split-classes` | Eight-class curves; plotting environment, outside the five-check acceptance |
+| Figure 5 e–h | C + S | `python src/figure5_crop_timeseries.py --out reproduced/figure5_curves --extra-series experiments/figure5-layout-20261123/annual_crops_20261125/results --natural-series experiments/figure5-eight-classes-20261125 --split-classes` | Replayed on 30 November: eight classes, 6,722 statistics rows and PDF/PNG/SVG |
 | Figure 5 complete | C + S + Ecuador record + frozen South America overview/layout assets | `src/figure5_product_layout.py`; repository version adds `--source-component`; [map inputs](PATHS_AND_INPUTS.md) | Full layout; native-product ZIPs alone do not imply all overview assets are supplied |
-| Figure 6 | Regional record plus frozen RGB panels, boundaries and layout JSON | Repository `src/plot_figure9_eight_sites_polar.py --seven-regions --tick-step 1.5 --out reproduced/figure6` | Seven-region PDF; retained-input test passed, public-only completeness not yet verified |
+| Figure 6 | Regional record plus frozen RGB panels, boundaries and layout JSON | Repository `src/plot_figure9_eight_sites_polar.py --seven-regions --tick-step 1.5 --out reproduced/figure6` | Author-input test passed; adopted panels and layout JSON are missing from the checked public inventories |
 | Figures 7, 8; Supplementary Figure 1 | C + S; numerical tile parts if required arrays are absent | `experiments/q1-figures-split-20261123/code/q1_figure7_combined_vv.py --mpu-only` / `--selected-mqv`; explicit `--mpu`, `--mqv`, `--geometry`, `--dem`, `--out`; [Q1 guide](Q1_Q2_REPRODUCTION.md) | Spatial PDFs; Linux input/receipt mapping required |
 | Archived Q2 v10 | C + S | `experiments/q2-dotplot-compact-20261127/v10/q2_track_organization_dotplot_v10.py` | Historical dot plot |
 | Current Figure 9 | Same frozen Q2 display CSV; latest script in this directory or the separate Q2 attachment | Heatmap command above | Four-panel PDF/PNG/SVG; 108 values and 12 missing cells |
 | Table 1; Supplementary Tables 1, 3 | Product specifications and archived configuration metadata | Authored tables; no numerical generator | Check cited definitions and configurations |
 | Table 2 | C + S + R, frozen archive inventories | Source inventory/contracts | Coverage counts; no standalone table generator verified |
 | Table 3 | C + S | Standard-library validator above | 22 rows, 66 means, 44 counts |
-| Table 4 | C + S: `q1-geometry-amplitude-20261120/remote/{17MPU,17MQV}/statistics/association_summary.csv` | Archived statistics; Q1 guide | Correlation source values; full pixel rerun needs original inputs |
-| Table 5 | C + S: `explore-q1-fusion-20261124/`, `q1-source-closeout-20261125/` | Frozen fusion scripts; Q1 guide | FIRST/MEAN/LOOKS comparisons; outside quickstart acceptance |
+| Table 4 | C + S: `q1-geometry-amplitude-20261120/remote/{17MPU,17MQV}/statistics/association_summary.csv` | Archived statistics; select Sentinel-1A, track pair, polarization and predictor | All 20 displayed coefficients checked; full pixel rerun needs original inputs |
+| Table 5 | C + S: `explore-q1-fusion-20261124/`, `q1-source-closeout-20261125/`, `q3-official-temporal-20261123/combined/numerical.csv` | `python src/q1_source_closeout.py --prior experiments/explore-q1-fusion-20261124 --owners experiments/q1-source-closeout-20261125/inputs/fixed_owners_effective.csv --out reproduced/q1_source_closeout`; select `source_condition_summary.csv` as described in the Q1 guide | Retained event-array summaries recomputed; 12 within-track values and eight single-pass range endpoints checked |
 | Tables 6, 7 | C + S + RTC retest / six-route ZIPs | Standard-library commands above | Byte-identical retained summaries |
-| Supplementary Table 2 | C + S: `warp-integrity-20261124-a/` | [Integrity guide](Q3_INTEGRITY_REPRODUCTION.md) | Retained comparison values; historical generator also edits TeX, not a standalone public command |
+| Supplementary Table 2 | C + S: `warp-integrity-20261124-a/` | `python tooling/diagnostics/warp-integrity-20261124-a/summarize.py --data-only` using this repository's current script | Both numerical CSVs reproduced byte for byte without a manuscript; raster comparison was not rerun |
 
 The map/analysis plotting scripts additionally use SciPy, Rasterio, GeoPandas,
 PyArrow, PyMuPDF (`fitz`), Pillow, PyProj, Shapely, Pyogrio, Affine, Bottleneck and
 Zarr. Use each frozen environment for full experimental reruns. A tested single
-environment for every figure is not yet supplied; the quickstart pins cover
-only the five checks above. Local author-input redraws are not public-only tests.
+environment for every figure is not yet supplied. The quickstart environment
+also passed the Figure 5 curve and Supplementary Table 2 replay; the Table 5
+event-array replay used the existing Python 3.12 analysis environment. Local
+author-input redraws are not public-only tests.
 
 The frozen archive and later repository portability fixes are different code
 versions. Preserve both manifests; never replace historical execution hashes

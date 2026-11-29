@@ -36,5 +36,6 @@ files and do not replace the manuscript's adopted Henan illustration.
 
 The adopted map composition entries are listed in
 [FIGURE_ENTRIES.md](FIGURE_ENTRIES.md). These author scripts have been selected
-for traceability; external basemap and panel relocation remains to be checked
-before claiming that every map can be reproduced on a new machine.
+for traceability. The [30 November audit](REPRODUCTION_AUDIT.md) identifies
+missing public display inputs and separates author-input rendering checks
+from the remaining public-input reproduction work.

@@ -1,4 +1,5 @@
 """Generate the supplementary table and audit report from retained results."""
+import argparse
 import csv
 import hashlib
 import json
@@ -9,7 +10,7 @@ RUN = ROOT / "experiments/warp-integrity-20261124-a"
 MANUSCRIPT = ROOT / "Latex_GSRS_S1_GRiTS_202611_ottoKae_R1"
 
 
-def main():
+def main(*, data_only=False):
     evidence = RUN / "evidence"
     baseline_root = evidence / "prealigned_default"
     exact_root = evidence / "prealigned_exact"
@@ -60,7 +61,8 @@ def main():
     summary.update(primary_path="prealignment followed by blockwise scene mosaic",blockwise_default_passed=sum(r['passed_exact'] for r in blockwise),
                    blockwise_exact_passed=sum(r['passed_exact'] for r in blockwise_exact),all_paths_checks=144)
     (RUN/"acceptance.json").write_text(json.dumps(summary,indent=2)+"\n")
-    write_table(paired)
+    if not data_only:
+        write_table(paired)
     native = [r for r in paired if r["case"]=="native"]
     report = ["# R4.7：17MPU / 17MQV 空间映射完整性实测\n",
               "2026-11-24。主表采用当前 unfiltered scene writer 的一次性预对齐→分块读取空间算子链。执行和证据归档完成不等于默认数值完全一致；两项结论分开记录。\n",
@@ -146,4 +148,6 @@ January 2026 RTC-S1 inputs (VV and VH pooled, linear power) were checked against
 
 
 if __name__=="__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data-only', action='store_true', help='Recompute retained statistics without editing a manuscript')
+    main(data_only=parser.parse_args().data_only)

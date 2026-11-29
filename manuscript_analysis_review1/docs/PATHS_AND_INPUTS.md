@@ -66,6 +66,7 @@ metadata must not override these adopted inputs. Run with `--seven-regions
 --tick-step 1.5` for the adopted graticules. Context inputs for older layout
 branches still need to be present, as described above.
 
-The data-release inventories remain authoritative. This document identifies
-external dependencies; it does not assert that every original basemap is in
-the current uploads. No upload archive was rebuilt during path cleanup.
+The data-release inventories remain authoritative. The
+[30 November audit](REPRODUCTION_AUDIT.md) identifies which of these map inputs
+are missing from the checked public inventories. No upload archive was rebuilt
+during path cleanup.

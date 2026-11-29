@@ -12,7 +12,7 @@
 
 Python 环境需包含 NumPy、Pandas、SciPy、Matplotlib、Rasterio、GeoPandas、PyArrow、PyMuPDF、Bottleneck 和 Zarr；从外层 S1-GRiTS 仓库安装对应版本及其依赖。完整 native 计算还需要 Linux 的 `fcntl`/`resource`；CSV 制图和源表核验可在 Windows 或 Linux 执行。正式绘图使用的字体由脚本指定；缺少相同字体会改变字形或布局，不改变源表。
 
-本包配合 Q2 补充附件可完成：当前 Q2 热图及案例汇总重建、Figure 5 e–h 重绘、Q1 表源核验、Q1 融合点级计算，以及恢复 Q1 空间图所需的冻结数值输入。重新提取原始 SAR 或重新运行全瓦片 Q1/Q2 仍需原始 burst COG/native Zarr，未将 TB 级原始影像重复装入本包。
+已验收的公开输入路线包括当前 Q2 热图、Figure 5 e–h 重绘、Q1 表源核验，以及从冻结事件数组复算 Table 5 来源条件汇总。Q2 案例汇总仍需尚未公开的补充输入；Q1 完整融合重算依赖归档 runtime 指定的 OPERA 模块，空间图还需路径映射验收，详见 [逐图表核对](REPRODUCTION_AUDIT.md)。重新提取原始 SAR 或重新运行全瓦片 Q1/Q2 仍需原始 burst COG/native Zarr，未将 TB 级原始影像重复装入本包。
 
 两瓦片完整实验数值已合并到 [Zenodo 24622165](https://doi.org/10.5281/zenodo.24622165)：17MPU 对应两份分包，17MQV 对应五份分包。旧称 `q1_pixels`、`q2_17MPU`、`q2_17MQV` 是数值组件名称，不是另需寻找的独立下载记录。它们保留入稿比较的像元统计数组，以及实验分类像元的 108 个月时序与轨道组合。具体文件名、结构与核验入口见 [TWO_TILE_NUMERIC.md](TWO_TILE_NUMERIC.md)。这些数值不等同于原始 burst 或未分类像元的全瓦片影像。
 
@@ -85,12 +85,15 @@ python tooling/diagnostics/q1-figure7-20261121/validate_spatial_summary.py --sum
 
 融合实验的原始点级观测、权重、事件、固定配对及 FIRST/MEAN/LOOKS 数值数组位于 `experiments/explore-q1-fusion-20261124/{inputs,results}/`。冻结 owner 与来源条件分层位于 `experiments/q1-source-closeout-20261125/`。单事件对照表来自 `experiments/q3-official-temporal-20261123/combined/`；这些最终源表已纳入包。
 
-从已归档点观测重新计算策略对照：
+Table 5 的时序部分来自 `source_condition_summary.csv`，选择 `family=nonshared_phase0`、`pair=ALL_WITHIN`、`stratum=overlap`、`condition=all`，按 `arm` 和 `role` 读取 `mean_abs_diff` 与 `SD_delta`。六组共同支持均为 127 个合格点—轨道记录、11,547 个有效配对。单景差异范围来自 `experiments/q3-official-temporal-20261123/combined/numerical.csv`：按 `strategy` 和 `band` 分组，对 12 次获取的 `mean_abs_db` 取最小值、最大值。`fixed_common_summary.csv` 是另一项固定来源敏感性结果，不能替代正文表源。
+
+从已归档事件数组复算来源条件汇总（2026-11-30 已运行，结果在绝对/相对容差 1e-12 内一致）：
 
 ```bash
-python src/explore_q1_fusion.py --input experiments/explore-q1-fusion-20261124/inputs --out reproduced/q1_fusion
 python src/q1_source_closeout.py --prior experiments/explore-q1-fusion-20261124 --owners experiments/q1-source-closeout-20261125/inputs/fixed_owners_effective.csv --out reproduced/q1_source_closeout
 ```
+
+更上游的点观测融合入口为 `python src/explore_q1_fusion.py --input experiments/explore-q1-fusion-20261124/inputs --out reproduced/q1_fusion`。它还依赖 `inputs/runtime.json` 指向的冻结 OPERA `mosaic_geobursts.py`，当前仓库及已检查科学附件未包含该模块，不能视为开箱即用的已验收命令。保留原契约及哈希，不通过改写历史验收记录跳过此依赖。
 
 `src/write_q1_burst_fusion_results.py` 是正式表和配套图的生成器，读取上述原始冻结目录，并输出到 `experiments/results-q1-q2-update-20261126/q1/` 及其声明的 manuscript tables/figs 目录。若执行该脚本，应在独立副本中运行；正文几何相关表为 TeX 手工排版，科学值以归档 CSV 为准，不另造一个不存在的自动生成入口。
 

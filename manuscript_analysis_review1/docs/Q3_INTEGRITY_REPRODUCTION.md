@@ -48,13 +48,13 @@ remain in the main archive as historical evidence; they are not the current
 Table 7. Frozen source-file checks and post-run output validation lie outside
 the recorded construction/update intervals.
 
-The mapping-integrity aggregator normally also edits the marked table block in `6-conclusion.tex`. For numerical reconstruction without a manuscript file, run its existing calculation while disabling only that TeX writer:
+The repository's current mapping-integrity aggregator provides a numerical-only entry. Use this updated script after extracting the published evidence:
 
 ```sh
-python -c "import runpy; n=runpy.run_path('tooling/diagnostics/warp-integrity-20261124-a/summarize.py'); n['main'].__globals__['write_table']=lambda rows: None; n['main']()"
+python tooling/diagnostics/warp-integrity-20261124-a/summarize.py --data-only
 ```
 
-This regenerates the numerical CSV/JSON/report outputs in the working copy. It does not recompute raster pixels. Keep the approximate-transform result (20/36 cases passed) separate from exact transformation (36/36 passed); the retained contracts and per-grid records cover both.
+This regenerates the numerical CSV/JSON/report outputs in the working copy without reading or editing TeX. Both CSVs matched the published archive byte for byte in the 30 November replay. It does not recompute raster pixels. Keep the approximate-transform result (20/36 cases passed) separate from exact transformation (36/36 passed); the retained contracts and per-grid records cover both. The older script inside the frozen code ZIP has no `--data-only` option; preserve that archive and use the repository copy for this command.
 
 ## Repeat full experiments
 
