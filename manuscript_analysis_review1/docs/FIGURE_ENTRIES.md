@@ -10,10 +10,10 @@ Input directories and relocation options are described in
 
 | Figure | Entry | Inputs and current scope |
 |---|---|---|
-| Study area | `src/plot_figure2_crop_types.py --mag2020 --mqv` | Explicit dataset, terrain, land and output arguments; frozen eight-class polygons and tile geometry |
+| Study area | `src/plot_figure2_crop_types.py --mag2020 --mqv` | Optional `--display-vectors` for the prepared GeoPackage, or original dataset/land arguments; separate terrain input |
 | Burst geometry | `src/figure3_burst_geometry.py` | Imports `plot_burst_tiles_south_america.py`; frozen upper panels and grid data supplied through documented input roots |
 | Figure 5 | `src/figure5_product_layout.py` | Frozen curves, RGB panels, boundaries; explicit `--source-component` relocates the Ecuador component |
-| Q1 Figures 7/8 and Supplementary Figure 1 | `experiments/q1-figures-split-20261123/code/q1_figure7_combined_vv.py` | Frozen display arrays; see Q1/Q2 guide |
+| Q1 Figures 7/8 and Supplementary Figure 1 | `experiments/q1-figures-split-20261123/code/q1_figure7_combined_vv.py` | Public source-data ZIP; `--replay-root .` resolves frozen access paths; see display replay guide |
 | Figure 9: Q2 | `src/q2_track_organization_heatmap_ppt_layout.py` | Frozen v10 display CSV; final ppt_layout_v8 layout; imports the earlier heatmap drawing helper |
 | Figure 6: seven-region illustration | `src/plot_figure9_eight_sites_polar.py --seven-regions --tick-step 1.5` | Imports `plot_figure9_five_sites.py`; adopted panel catalog fixes source images, extents and Terneysky boundary |
 

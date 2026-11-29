@@ -31,3 +31,8 @@ options and license supplements have their own CODE_MANIFEST. Preserve the
 original archives and do not identify modified code as the published bytes.
 
 The final Figure 9 renderer is available in this repository. `S1GRiTS_Q2_heatmap_reproducibility_20261129_v8.zip` is a separately prepared local addendum; it has not been uploaded to Zenodo. Earlier published archives remain unchanged.
+
+`S1GRiTS_display_replay_inputs_20261130.zip` is a second local candidate containing
+selected map displays and Figure 9 case inputs. Its replay was tested; public
+release and third-party attribution/redistribution checks are pending.
+See [Display replay](docs/DISPLAY_REPLAY.md).

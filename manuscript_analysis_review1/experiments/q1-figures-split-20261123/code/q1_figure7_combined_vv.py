@@ -56,6 +56,7 @@ def main():
     for name in ['mpu', 'mqv', 'geometry', 'out']:
         parser.add_argument('--'+name, type=Path, required=True)
     parser.add_argument('--dem', type=Path)
+    parser.add_argument('--replay-root', type=Path, help='Extracted science archive root; resolve adopted inputs without changing frozen receipts')
     parser.add_argument('--by-tile', action='store_true', help='Six-column plates, one per tile')
     parser.add_argument('--mpu-only', action='store_true', help='Render Figure 6 for 17MPU only')
     parser.add_argument('--mqv-only', action='store_true', help='Render the full 17MQV plate using the Figure 6 layout')
@@ -79,23 +80,34 @@ def main():
     for root in ([args.mpu] if args.mpu_only else [args.mqv] if args.mqv_only else [args.mpu, args.mqv]):
         receipt = json.loads((root/'figure_receipt.json').read_text())
         identity = receipt['source']
-        source = open_source(Path(identity['q1']), Path(identity['geometry']))
+        if args.replay_root:
+            experiments = args.replay_root / 'experiments'
+            source = open_source(experiments / 'q1-final-pixel-evidence-20261128' / identity['tile'],
+                                 experiments / 'q1-geometry-amplitude-20261120/remote' / identity['tile'] / 'geometry')
+        else:
+            source = open_source(Path(identity['q1']), Path(identity['geometry']))
         if terrain:
             record = terrain['tiles'][source['tile']]
             dem_path = args.dem/record['file']
             assert record['grid'] == source['grid'] and sha(dem_path) == record['sha256']
             dem = np.load(dem_path, mmap_mode='r')
             assert dem.shape == tuple(source['grid']['shape']) and np.isfinite(dem).all()
-        assert source['identity'] == identity and identity in geometry_receipt['sources']
-        assert sha(args.geometry/'figure_receipt.json') == receipt['cached_receipts'][str(args.geometry)]
+        # Relocation changes access paths, while every frozen content identity remains checked.
+        resolved_identity = {**source['identity'], 'q1': identity['q1'], 'geometry': identity['geometry']} if args.replay_root else source['identity']
+        assert resolved_identity == identity and identity in geometry_receipt['sources']
+        if args.replay_root:
+            assert sha(args.geometry/'figure_receipt.json') in receipt['cached_receipts'].values()
+        else:
+            assert sha(args.geometry/'figure_receipt.json') == receipt['cached_receipts'][str(args.geometry)]
         table = pd.read_csv(root/'pixel_summary.csv')
         assert sha(root/'pixel_summary.csv') == receipt['files']['pixel_summary.csv']
         summaries.append(table)
-        inputs.append(dict(root=str(root), receipt_sha256=sha(root/'figure_receipt.json'), source=identity))
+        inputs.append(dict(root=str(root), receipt_sha256=sha(root/'figure_receipt.json'), source=source['identity']))
         for row in table.itertuples():
             folder = root/f'{row.tile}_{row.orbit_pair_id}_vv'
             summary = json.loads((folder/'source.json').read_text())
-            cached = Path(summary['spatial_cache'])
+            cached = (args.replay_root / 'experiments/q1-figure7-20261121/loyo_spatial_01/vv' / folder.name
+                      if args.replay_root else Path(summary['spatial_cache']))
             assert sha(cached/'source.json') == summary['spatial_summary_sha256']
             assert summary['grid'] == source['grid']
             maps = {metric: cached/f'{metric}.npy' for metric, *_ in ROWS[:4]}

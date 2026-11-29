@@ -12,7 +12,7 @@
 
 Python 环境需包含 NumPy、Pandas、SciPy、Matplotlib、Rasterio、GeoPandas、PyArrow、PyMuPDF、Bottleneck 和 Zarr；从外层 S1-GRiTS 仓库安装对应版本及其依赖。完整 native 计算还需要 Linux 的 `fcntl`/`resource`；CSV 制图和源表核验可在 Windows 或 Linux 执行。正式绘图使用的字体由脚本指定；缺少相同字体会改变字形或布局，不改变源表。
 
-已验收的公开输入路线包括当前 Q2 热图、Figure 5 e–h 重绘、Q1 表源核验，以及从冻结事件数组复算 Table 5 来源条件汇总。Q2 案例汇总仍需尚未公开的补充输入；Q1 完整融合重算依赖归档 runtime 指定的 OPERA 模块，空间图还需路径映射验收，详见 [逐图表核对](REPRODUCTION_AUDIT.md)。重新提取原始 SAR 或重新运行全瓦片 Q1/Q2 仍需原始 burst COG/native Zarr，未将 TB 级原始影像重复装入本包。
+已验收的公开输入路线包括当前 Q2 热图、Figure 5 e–h 重绘、Q1 表源核验，以及从冻结事件数组复算 Table 5 来源条件汇总。Q2 案例汇总仍需尚未公开的补充输入；Q1 完整融合重算依赖归档 runtime 指定的 OPERA 模块，空间图现已通过 `--replay-root` 的独立目录验收，详见 [逐图表核对](REPRODUCTION_AUDIT.md)。重新提取原始 SAR 或重新运行全瓦片 Q1/Q2 仍需原始 burst COG/native Zarr，未将 TB 级原始影像重复装入本包。
 
 两瓦片完整实验数值已合并到 [Zenodo 24622165](https://doi.org/10.5281/zenodo.24622165)：17MPU 对应两份分包，17MQV 对应五份分包。旧称 `q1_pixels`、`q2_17MPU`、`q2_17MQV` 是数值组件名称，不是另需寻找的独立下载记录。它们保留入稿比较的像元统计数组，以及实验分类像元的 108 个月时序与轨道组合。具体文件名、结构与核验入口见 [TWO_TILE_NUMERIC.md](TWO_TILE_NUMERIC.md)。这些数值不等同于原始 burst 或未分类像元的全瓦片影像。
 
@@ -98,6 +98,8 @@ python src/q1_source_closeout.py --prior experiments/explore-q1-fusion-20261124 
 `src/write_q1_burst_fusion_results.py` 是正式表和配套图的生成器，读取上述原始冻结目录，并输出到 `experiments/results-q1-q2-update-20261126/q1/` 及其声明的 manuscript tables/figs 目录。若执行该脚本，应在独立副本中运行；正文几何相关表为 TeX 手工排版，科学值以归档 CSV 为准，不另造一个不存在的自动生成入口。
 
 ## Q1：Figures 7、8 及补充空间图
+
+推荐使用新增加的可选 `--replay-root .` 路线；[完整命令与验收结果](DISPLAY_REPLAY.md) 已提供。2026-11-30 从公开 source-data ZIP 在独立目录跑通两条命令，生成三幅图；原收据与数组哈希检查保持启用，两份数值摘要和显示支持一致。采用图与本次环境的 Matplotlib 版本不同，未承诺像素级一致。下面保留历史 Linux 部署方式供追溯。
 
 本次从远端补回了实际渲染数组：11 组 VV 的 `abs_mean_diff`、`mean_abs_diff`、`loyo_mean_gain`，对应 `SD_delta`、两个瓦片 DEM、逐轨 LIA/ANF/valid、几何分箱表和最终块收据。它们是冻结统计的显示输入，不是重新推理生成的结果。取回后逐文件核对远端 SHA256；大体量原始 burst 与全体像元计算 NPZ 没有重复打包。
 

@@ -5,6 +5,7 @@
 !/experiments/**/*.sh
 !/experiments/**/*.ps1
 /data/
+/inputs/
 /reproduced/
 /SOURCE_DATA_MANIFEST.csv
 /SOURCE_DATA_README.md

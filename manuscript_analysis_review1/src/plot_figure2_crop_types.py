@@ -44,6 +44,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mag2020", action="store_true", help="Supplement maps with MAG native forest and páramo")
     parser.add_argument("--mqv", action="store_true", help="Add 17MQV as a third panel on the right")
+    parser.add_argument('--display-vectors', type=Path, help='Frozen display-layer GeoPackage from the map addendum')
     parser.add_argument('--dataset', type=Path, default=DATA)
     parser.add_argument('--terrain', type=Path, default=TIFF)
     parser.add_argument('--land', type=Path, default=ROOT / 'inputs/maps/natural_earth/ne_10m_land.shp')
@@ -51,39 +52,50 @@ def main():
     args = parser.parse_args()
     DATA, EC, TIFF, OUT = args.dataset, args.dataset / 'Ecuador', args.terrain, args.out
     OUT.mkdir(parents=True, exist_ok=True)
-    country = gpd.read_file(DATA / "Ecuador_0_without_islands/Ecuador_0_without_islands.shp").to_crs(4326)
-    tile = gpd.read_file(EC / "MGRS_17MPU_Boundary_4326/MGRS_17MPU_Boundary_4326.shp").to_crs(4326)
+    if args.display_vectors:
+        country = gpd.read_file(args.display_vectors, layer='country')
+        tile = gpd.read_file(args.display_vectors, layer='tile')
+        amazonia = gpd.read_file(args.display_vectors, layer='amazonia')
+        land = gpd.read_file(args.display_vectors, layer='land')
+        crops = {name: gpd.read_file(args.display_vectors, layer='crop_' + str(i))
+                 for i, name in enumerate(COLORS)}
+        supplements = ({name: gpd.read_file(args.display_vectors, layer='supplement_' + str(i))
+                        for i, name in enumerate(MAG_CLASSES)} if args.mag2020 else {})
+        bounds = country.total_bounds + np.array([-.05, -.05, .05, .05])
+    else:
+        country = gpd.read_file(DATA / "Ecuador_0_without_islands/Ecuador_0_without_islands.shp").to_crs(4326)
+        tile = gpd.read_file(EC / "MGRS_17MPU_Boundary_4326/MGRS_17MPU_Boundary_4326.shp").to_crs(4326)
+        bounds = country.total_bounds + np.array([-.05, -.05, .05, .05])
+        crops = {
+            "Oil Palm": gpd.read_file(EC / "shp_estimacion_cultivo_palma_aceitera_2020/FA_TIERRA_AGROPECUARIA/EA010_CULTIVO_PALMA_ACEITERA_2020_A.shp").to_crs(4326),
+            "Banana": gpd.read_file(EC / "catastro_bananero_v2/L_REGISTROS_ADMINISTRATIVOS.gdb", layer="CATASTRO_BANANERO_A").to_crs(4326),
+        }
+        annual_path = EC / "mag_estimacionessegundoperiodo_2021/FA_TIERRA_AGROPECUARIA/EA010_CULTIVO_PERIODO2_2021_A.shp"
+        annual = gpd.read_file(annual_path).to_crs(4326)
+        for label, code in CLASSES.items():
+            crops[label] = annual.loc[annual.ncu == code]
+        teak = gpd.read_file(EC / "shp_plantacion_forestal_2025/FC001_PLANTACION_FORESTAL_2025_A.shp").to_crs(4326)
+        crops["Teak"] = teak.loc[teak.nco == "TECA"]
+        amazonia = gpd.read_file(EC / "amazonia_boundary_Amazonia _sensuStricto/amazonia_boundary_Amazonia _sensuStricto.shp").to_crs(4326)
+        land = gpd.read_file(args.land, bbox=tuple(bounds)).to_crs(4326)
+        land = gpd.clip(land, box(*bounds))
+        supplements = {}
+        mag_path = EC / "gdb_cobertura_tierra_2020/MINISTERIO_AGRICULTURA_GANADERIA/F_COBERTURA_USO_TIERRA.gdb"
+        if args.mag2020:
+            print("Reading MAG 2020 native forest and páramo...", flush=True)
+            # Buffer FileGDB's many small reads without creating another source archive.
+            pyogrio.set_gdal_config_options({"VSI_CACHE": True, "VSI_CACHE_SIZE": 128_000_000})
+            where = "niv2 IN (" + ",".join(f"'{code}'" for code in MAG_CLASSES.values()) + ")"
+            mag = pyogrio.read_dataframe(mag_path, layer="SC_COBERTURA_TIERRA_A",
+                                         columns=["niv2"], where=where).to_crs(4326)
+            print("MAG selected features loaded: " + str(len(mag)), flush=True)
+            for label, code in MAG_CLASSES.items():
+                supplements[label] = mag.loc[mag.niv2 == code]
+            print("MAG layers ready: " + str({k: len(v) for k, v in supplements.items()}), flush=True)
     if args.mqv:
         mqv_geometry = ROOT / "experiments/17mqv-science-20261118/deployment/planning/17MQV_geometry.json"
         mqv_bounds = shape(json.loads(mqv_geometry.read_text())["geometry"]).bounds
         mqv_hillshade = prepare_mqv_hillshade(mqv_bounds)
-    bounds = country.total_bounds + np.array([-.05, -.05, .05, .05])
-    crops = {
-        "Oil Palm": gpd.read_file(EC / "shp_estimacion_cultivo_palma_aceitera_2020/FA_TIERRA_AGROPECUARIA/EA010_CULTIVO_PALMA_ACEITERA_2020_A.shp").to_crs(4326),
-        "Banana": gpd.read_file(EC / "catastro_bananero_v2/L_REGISTROS_ADMINISTRATIVOS.gdb", layer="CATASTRO_BANANERO_A").to_crs(4326),
-    }
-    annual_path = EC / "mag_estimacionessegundoperiodo_2021/FA_TIERRA_AGROPECUARIA/EA010_CULTIVO_PERIODO2_2021_A.shp"
-    annual = gpd.read_file(annual_path).to_crs(4326)
-    for label, code in CLASSES.items():
-        crops[label] = annual.loc[annual.ncu == code]
-    teak = gpd.read_file(EC / "shp_plantacion_forestal_2025/FC001_PLANTACION_FORESTAL_2025_A.shp").to_crs(4326)
-    crops["Teak"] = teak.loc[teak.nco == "TECA"]
-    amazonia = gpd.read_file(EC / "amazonia_boundary_Amazonia _sensuStricto/amazonia_boundary_Amazonia _sensuStricto.shp").to_crs(4326)
-    land = gpd.read_file(args.land, bbox=tuple(bounds)).to_crs(4326)
-    land = gpd.clip(land, box(*bounds))
-    supplements = {}
-    mag_path = EC / "gdb_cobertura_tierra_2020/MINISTERIO_AGRICULTURA_GANADERIA/F_COBERTURA_USO_TIERRA.gdb"
-    if args.mag2020:
-        print("Reading MAG 2020 native forest and páramo...", flush=True)
-        # Buffer FileGDB's many small reads without creating another source archive.
-        pyogrio.set_gdal_config_options({"VSI_CACHE": True, "VSI_CACHE_SIZE": 128_000_000})
-        where = "niv2 IN (" + ",".join(f"'{code}'" for code in MAG_CLASSES.values()) + ")"
-        mag = pyogrio.read_dataframe(mag_path, layer="SC_COBERTURA_TIERRA_A",
-                                     columns=["niv2"], where=where).to_crs(4326)
-        print("MAG selected features loaded: " + str(len(mag)), flush=True)
-        for label, code in MAG_CLASSES.items():
-            supplements[label] = mag.loc[mag.niv2 == code]
-        print("MAG layers ready: " + str({k: len(v) for k, v in supplements.items()}), flush=True)
     plt.rcParams.update({"font.family": "Arial", "font.size": 9,
                          "pdf.fonttype": 42, "ps.fonttype": 42})
     fig = plt.figure(figsize=(11.1 if args.mqv else 7.5, 4.12), facecolor="white")
@@ -180,14 +192,16 @@ def main():
     fig.savefig(stem.with_suffix(".pdf"), dpi=450, bbox_inches="tight", pad_inches=.025)
     fig.savefig(stem.with_suffix(".png"), dpi=200, bbox_inches="tight", pad_inches=.025)
     plt.close(fig)
-    receipt = {"annual_source": str(annual_path), "annual_class_field": "ncu",
+    receipt = {"annual_source": str(args.display_vectors or annual_path),
+               "annual_class_field": "preselected display layers" if args.display_vectors else "ncu",
                "annual_class_counts": {k: len(crops[k]) for k in CLASSES},
                "colors": COLORS, "legend_labels": legend_labels,
                "hillshade": "Original two raster backgrounds retained; legend omitted",
                "original_notebook": "Figs_S1_Ecuador_研究区制图_DEN_Crops(tiles).ipynb, cells 10 and 14",
                "layout": "Reconstructed paired layout from original source data; original PDF unchanged"}
     if args.mag2020:
-        receipt.update({"supplement_source": str(mag_path), "supplement_layer": "SC_COBERTURA_TIERRA_A",
+        receipt.update({"supplement_source": str(args.display_vectors or mag_path),
+                        "supplement_layer": "supplement_0 / supplement_1" if args.display_vectors else "SC_COBERTURA_TIERRA_A",
                         "supplement_field": "niv2", "supplement_classes": MAG_CLASSES,
                         "supplement_colors": MAG_COLORS,
                         "supplement_source_features": {k: len(v) for k, v in supplements.items()},

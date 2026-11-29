@@ -21,6 +21,14 @@ execution contracts still describe the original run. Do not overwrite them
 or describe a new run as the original execution. The Linux producer scripts
 retain their original runtime requirements and resource settings.
 
+## Portable replay
+
+The current Q1 renderer accepts `--replay-root .`; no Linux path mapping or
+receipt rewriting is needed to redraw Figures 7/8 and Supplementary Figure 1
+from the published source-data ZIP. [Display replay](DISPLAY_REPLAY.md) lists
+the tested commands, Table 2 entry and prepared map supplement. The aliases
+above remain relevant to historical production runners.
+
 ## Map input roots
 
 `S1GRITS_REPLAY_ROOT` selects the directory containing the restored
@@ -30,7 +38,9 @@ it defaults to `inputs/maps/grid/` below that root. Supply the original versions
 of `mgrs.parquet`, `jpl_burst_geo.parquet` and
 `mgrs_burst_lookup_table.parquet`, not automatically the current package data.
 
-Figure 2 accepts explicit input and output locations:
+Figure 2 also accepts `--display-vectors inputs/maps/study_display.gpkg`
+for the prepared 12-layer geometry export. The terrain input remains separate.
+The original raw-source route accepts explicit input and output locations:
 
 ```sh
 python src/plot_figure2_crop_types.py --mag2020 --mqv --dataset /path/to/dataset --terrain /path/to/hillshade --land /path/to/ne_10m_land.shp --out reproduced/figure2
@@ -53,8 +63,8 @@ The seven-region illustration reads the `inputs/` trees beneath
 `figure9-five-sites-20261126`, `figure9-eight-sites-polar-20261126` and
 `figure9-seven-regions-20261126`, plus the Natural Earth context in
 `burst-tile-figure-20261121/inputs/`. Preserve the frozen RGB panels, extents,
-Nass receipt and boundaries. In a replay copy of the input JSON, relocate
-`cached_rgb`, `boundary` and similar path fields to your restored files.
+Nass receipt and boundaries. The prepared supplement already uses the selected relative paths and
+omits unused host paths from display metadata.
 Do not alter the archived input JSON or claim new path hashes are historical.
 The renderer reads these existing panels; it does not require regeneration
 of full continental or regional rasters.
@@ -68,5 +78,5 @@ branches still need to be present, as described above.
 
 The data-release inventories remain authoritative. The
 [30 November audit](REPRODUCTION_AUDIT.md) identifies which of these map inputs
-are missing from the checked public inventories. No upload archive was rebuilt
-during path cleanup.
+remain pending public release. A new display supplement has been prepared
+and tested; existing published archives remain unchanged.

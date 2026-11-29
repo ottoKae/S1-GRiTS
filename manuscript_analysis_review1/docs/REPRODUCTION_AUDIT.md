@@ -37,6 +37,12 @@ list. This status was checked online, not inferred from a local README. The
 final Figure 9 renderer is public in the research branch, but its standalone
 addendum and case-summary input are not thereby archived in Zenodo.
 
+A follow-up used the full verified source-data ZIP and a prepared display
+supplement in a separate directory. Q1 figures and Table 2 needed no private
+input. Map layouts and the Figure 9 case used the supplement, whose public
+release is still pending. [Display replay](DISPLAY_REPLAY.md) gives exact
+commands and the tested Python 3.14 environment.
+
 ## Results
 
 **Replayed** means the command ran and the stated output check passed at the
@@ -49,23 +55,23 @@ analysis command.
 | Paper item | Public input and command entry | Result |
 |---|---|---|
 | Figure 1 | Authored workflow diagram; no analysis command | Author source remains private; outside computational replay |
-| Figure 2 | Science source/reference ZIPs; `src/plot_figure2_crop_types.py --mag2020 --mqv` with map input arguments | **Pending:** released class GeoPackages do not reproduce the original shapefile/FileGDB layout; hillshades and Natural Earth land are additional inputs |
-| Figure 3 | Source ZIP warp records; `src/figure3_burst_geometry.py` | **Pending:** frozen upper-panel PDF and exact grid parquet files are not identified in the checked science inventories; the probe environment also lacks PyMuPDF |
+| Figure 2 | Source ZIP + prepared 12-layer display GeoPackage and hillshades | **Replayed with local supplement:** exact geometry round-trip and adopted PDF pixel identity at 144 dpi; public supplement pending |
+| Figure 3 | Source ZIP + prepared frozen upper PDF, grid and mask inputs | **Replayed with local supplement:** adopted PDF pixel-identical at 144 dpi |
 | Figure 4 | Authored processing diagram; no analysis command | Author source remains private; outside computational replay |
 | Figure 5 e–h | Source ZIP's four time-series batches; `src/figure5_crop_timeseries.py` | **Replayed:** eight classes, 6,722 statistics rows, PDF/PNG/SVG generated; source-table hashes checked by the renderer. No cross-environment pixel-identity claim |
-| Figure 5 a–d / complete layout | Source ZIP, Ecuador component and continental display assets; `src/figure5_product_layout.py` | **Pending:** adopted South America PNG and layout/acceptance records are not identified in the checked science inventories; the probe environment also lacks PyMuPDF |
-| Figure 6 | Regional data and adopted displays; `src/plot_figure9_eight_sites_polar.py --seven-regions --tick-step 1.5` | **Pending:** `sites.json`, adopted RGB panels and display boundaries are absent from the checked science/regional inventories. Native TIFFs are not substitutes for frozen displays |
-| Figure 7 | Source ZIP / tile numerical parts; Q1 renderer with `--mpu-only` | **Pending:** receipts are present and CLI help works; embedded source/cache paths require an isolated Linux mapping. Full public-input rendering was not run |
-| Figure 8 | Same Q1 inputs; Q1 renderer with `--selected-mqv` | **Pending:** same relocation and rendering check as Figure 7 |
+| Figure 5 a–d / complete layout | Source ZIP + prepared adopted display assets; `src/figure5_product_layout.py` | **Replayed with local supplement:** maps pixel-identical; 6,722 statistical rows agree within 1e-12 after class-label normalization; complete layout has legend differences |
+| Figure 6 | Source ZIP + prepared adopted RGB panels, boundaries and layout JSON | **Replayed with local supplement:** adopted seven-panel PDF pixel-identical at 144 dpi |
+| Figure 7 | Public source ZIP + current Q1 renderer with `--replay-root . --mpu-only` | **Replayed:** source/hash checks pass; summary and display-support checks match; PDF pixels differ from adopted rendering |
+| Figure 8 | Public source ZIP + current Q1 renderer with `--replay-root . --selected-mqv` | **Replayed:** same source/hash, summary and support checks as Figure 7; PDF pixels differ |
 | Figure 9 | Published v10 display CSV plus this repository's final renderer | **Replayed:** PDF/PNG/SVG generated, 108 valid cells and 12 missing cells; `ppt_layout_v8` recorded |
 | Table 1 | Cited OPERA product definitions | Authored specification table; no numerical generator |
-| Table 2 | Frozen archive inventories and coverage contracts | **Pending:** no standalone count-generation route verified in this audit |
+| Table 2 | Public source ZIP; `tooling/reproduce_table2.py` | **Replayed:** six burst-footprint counts, 24 platform counts, six totals and two tile date ranges match the paper |
 | Table 3 | Source ZIP and `validate_spatial_summary.py` | **Replayed:** 22 rows, 66 means and 44 counts passed |
 | Table 4 | Two `association_summary.csv` files | **Source checked:** all 20 displayed Sentinel-1A coefficients match retained values rounded to three decimals; correlations were not rerun from pixels |
 | Table 5 | Retained event arrays and single-pass comparison CSV; `src/q1_source_closeout.py` | **Replayed / source checked:** source-condition, fixed-common and contribution summaries regenerated within absolute/relative tolerance 1e-12; 12 displayed within-track values and eight range endpoints agree with the paper. Single-pass image calculations were not rerun |
 | Table 6 | Source ZIP plus RTC retest ZIP; two `recompute.py` entries | **Replayed:** both CSV summaries are byte-identical to the archives; the paper joins these outputs |
 | Table 7 | Six-route evidence ZIP; `update_table7.py --data-only` | **Replayed:** `table7_values.json` is byte-identical to the archive |
-| Supplementary Figure 1 | Q1 `--selected-mqv` output | **Pending:** same relocation and rendering check as Figure 8 |
+| Supplementary Figure 1 | Public source ZIP; Q1 `--replay-root . --selected-mqv` | **Replayed:** generated alongside Figure 8; layout/support checks match; PDF pixels differ |
 | Supplementary Table 1 | Curated metadata definitions | Authored schema table; no numerical generator |
 | Supplementary Table 2 | Source ZIP warp records; `summarize.py --data-only` | **Replayed:** both numerical CSVs are byte-identical; 20/36 approximate and 36/36 exact-transform checks reconstructed from retained records. Raster reprojection was not rerun |
 | Supplementary Table 3 | Frozen client configurations and software records | Authored configuration table; no standalone generator verified |
@@ -74,24 +80,22 @@ The Figure 9 heatmap is independently reproducible through the repository and
 published source-data ZIP. Its separate case-summary command additionally needs
 `experiments/q2-reference-scale-20261129/results/reference_member_summary.csv`,
 which is not listed in the checked science record. The locally prepared v8
-addendum contains it but is not yet a public Zenodo attachment.
+addendum contains it but is not yet a public Zenodo attachment. The prepared
+display supplement now also contains this input: its three case rows and
+paired-change metrics were recomputed within tolerance 1e-12, and input hashes
+match the frozen case receipt. This is retained-summary recalculation.
 
 ## Remaining public input work
 
-1. **Study-area map:** document an adapter from released reference GeoPackages to
-   the renderer, or supply the exact original layout; identify the two
-   hillshades and Natural Earth land input with versions and reuse terms.
-2. **Burst diagram:** supply a public upper-panel artifact or a verified command
-   to reconstruct it, and identify frozen grid files. Current installed package
-   grids have not been accepted as replacements for those versions.
-3. **Product and regional layouts:** identify the adopted display panels, layout
-   JSON and boundaries publicly. The reconstructed Henan numerical product must
-   not silently replace the adopted historical panel.
-4. **Q1 spatial figures:** relocate receipt/cache paths in a replay copy, preserve
-   source hashes, and execute both documented rendering commands. Verify main
-   and supplementary outputs separately.
-5. **Table 2 and Figure 9 case text:** verify coverage-count derivation and provide
-   the missing case-summary input through a public attachment.
+1. **Publish the prepared supplement:** complete source attribution and
+   redistribution checks for external vectors, hillshades and boundaries, then
+   publish the verified payload and checksums. Preparation is not publication.
+2. **Resolve exact-display expectations:** Figure 5 has legend-layout differences;
+   Q1 summary/support checks pass but the replay and adopted PDFs use different
+   Matplotlib versions. Their pixel identity remains unverified.
+3. **Update public attachment links after publication:** include the Figure 9
+   case input and selected map displays without replacing old archives or
+   adopting the reconstructed Henan panel.
 
 Map gaps were checked against the 5,946-entry science manifest, five inspected
 ZIP member lists and the 435-entry regional manifest. This does not establish

@@ -37,5 +37,6 @@ files and do not replace the manuscript's adopted Henan illustration.
 The adopted map composition entries are listed in
 [FIGURE_ENTRIES.md](FIGURE_ENTRIES.md). These author scripts have been selected
 for traceability. The [30 November audit](REPRODUCTION_AUDIT.md) identifies
-missing public display inputs and separates author-input rendering checks
-from the remaining public-input reproduction work.
+the prepared display supplement and its publication status.
+[Display replay](DISPLAY_REPLAY.md) supplies the tested commands and distinguishes
+map rendering from scientific recalculation.

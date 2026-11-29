@@ -4,6 +4,8 @@
 
 The [figure/table audit](docs/REPRODUCTION_AUDIT.md) identifies tested replay
 routes and remaining map inputs, with results checked on 30 November 2026.
+[Display replay](docs/DISPLAY_REPLAY.md) adds the tested Table 2 counting entry,
+portable Q1 paths and the locally prepared map/case supplement.
 
 This directory holds the selected code used for the revised S1-GRiTS manuscript.
 Adopted plotting entries are indexed in [Figure entries](docs/FIGURE_ENTRIES.md).
