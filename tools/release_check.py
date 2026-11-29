@@ -237,16 +237,19 @@ def _source_contract() -> list[Result]:
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     readme_zh = (ROOT / "README.zh-CN.md").read_text(encoding="utf-8")
-    onboarding_tokens = ('s1grits[web]', "s1grits init", "s1grits serve")
+    onboarding_tokens = (
+        "tools/create_demo_cube.py", "s1grits derive_cube", "s1grits init",
+        "s1grits doctor", "docs/installation.md", "docs/webapp.md", "docs/README.md",
+    )
     missing_docs = [
         token for token in onboarding_tokens
         if token not in readme or token not in readme_zh
     ]
     results.append(Result(
         "FAIL" if missing_docs else "PASS",
-        "wheel-first quick start",
-        "missing in both READMEs: " + ", ".join(missing_docs)
-        if missing_docs else "install, init and Chinese GUI commands documented",
+        "user quick start",
+        "missing from one or both READMEs: " + ", ".join(missing_docs)
+        if missing_docs else "local demo, production setup and user guides documented",
     ))
     results.extend(_privacy_contract())
     return results

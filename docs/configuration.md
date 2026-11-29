@@ -2,7 +2,7 @@
 
 ## Configuration Reference
 
-S1-GRiTS workflows are configured via YAML files in the `config/` directory.
+Create a production YAML with `s1grits init my_run.yaml`, then edit its region, time range and output directory. Run `s1grits doctor --config my_run.yaml` before `s1grits process_scenes --config my_run.yaml`. The source checkout also includes the full [scenes template](../config/s1grits_scenes.yaml).
 
 ### Configuration Templates
 
@@ -31,7 +31,7 @@ use a new value for new dates, replacement, inputs or processing parameters.
 IDs use letters, digits, dot, underscore or hyphen, start with a letter or digit,
 and contain at most 128 characters.
 
-The initial supported route is serial tiles, one explicit orbit direction,
+The supported route is serial tiles, one explicit orbit direction,
 VV/VH, monthly-only ARDC, monthly batches and one blockwise thread. Disable
 spatial despeckling, derived features/exports, static post-processing, prefetch,
 lazy/windowed reads and spill. Use explicit years/months or a fixed date interval;
@@ -74,7 +74,7 @@ roi:
 
 **Orbit Direction Note:**
 
-ASCENDING and DESCENDING are processed **separately** and archived in independent directories (e.g., `17MPV_ASCENDING/`, `17MPV_DESCENDING/`). To produce both orbits, run the workflow twice with different `flight_direction` values.
+ASCENDING and DESCENDING are processed separately, with products such as `17MPV/scenes_ASCENDING/` and `17MPV/scenes_DESCENDING/` under the same output root. Product labels can also include feature or method suffixes. To produce both directions, run the workflow twice with different `flight_direction` values.
 
 ### Time Range Configuration
 
@@ -147,11 +147,11 @@ preflight:
 > **Deprecated v2 keys** — `output.overwrite` (== `existing_store:
 > rebuild-incompatible` when true) and `output.on_time_conflict` (==
 > `existing_month`) are still accepted with a deprecation warning; explicit
-> v3 keys win. The legacy monthly/static workflows use `overwrite` natively.
+> v3 keys win. Use the current keys for new production YAML files.
 
 > **Important — Zarr Band Schema is Fixed at Creation**
 >
-> Zarr data cube has fixed `(bands, time, y, x)` shape. The **band dimension is set when the Zarr store is first created and cannot be changed**:
+> Each backscatter or feature variable has dimensions `(time, y, x)`. The production writer checks the variable set when opening an existing store:
 >
 > - Zarr created with `features_ratio: false, features_rvi: false, features_glcm: false` → **2 bands** (VV_dB, VH_dB)
 > - Zarr created with `features_ratio: true, features_rvi: true` → **4 bands** (VV_dB, VH_dB, Ratio, RVI)
@@ -263,13 +263,12 @@ Only tracks that produced scenes Zarr stores are queried. `on_failure: fail`
 makes the combined command unsuccessful if static output is incomplete;
 `warn` preserves successful scenes results and records the static failure.
 
-#### Common Processing Options (All Workflows)
+#### Grid and Storage Options
 
 ```yaml
 processing:
   target_resolution: 30.0          # Fixed choices: 30 or 10 metres
   resampling_method: auto          # auto | nearest | bilinear
-  target_crs: null                 # null = auto-derive UTM zone from MGRS tile
   tile_clip: true                  # Clip outputs to MGRS tile boundary
   
   zarr_chunks:
@@ -279,48 +278,42 @@ processing:
   cog_block_size: 256              # COG internal tile size
 ```
 
-`auto` is the recommended contract: 30 m resolves to `nearest` for backward
-compatibility, while 10 m resolves to NoData-aware `bilinear`. Backscatter is
+`auto` uses exact coordinate transformation plus `nearest` at 30 m when mapping is needed; aligned grids use direct copying. At 10 m, continuous arrays use NoData-aware `bilinear`. Backscatter is
 interpolated in linear-power space before conversion to dB. The categorical
 `ls_map` static layer always uses nearest-neighbour resampling. A 10 m grid has
 nine times as many pixels as the same 30 m extent; use a separate output root
 when both resolutions must be retained. See
 [Target Grid and Resampling v1](target-grid-resampling-v1.md).
 
-#### Monthly Workflow Processing Options
+#### Monthly Products
+
+Monthly products use the same `workflow: scenes` and `process_scenes` command.
+The three production choices are:
+
+| Products | `processing.monthly.enabled` | `processing.monthly.only` |
+| --- | --- | --- |
+| Scenes | `false` | `false` |
+| Scenes and monthly | `true` | `false` |
+| Monthly only | `true` | `true` |
 
 ```yaml
 processing:
-  post_processing: true            # true  = hARDCp: composite + TV despeckle + features
-                                   # false = ARDC:   composite only, no despeckle
-  use_roi_mask: false
-  mosaic_strategy: "mean"
-  trim_fraction: 0.15              # Trimmed-mean clip fraction
-
-  despeckle:
-    monthly_despeckle: true
-    method: "tv_bregman"
-    kwargs:
-      reg_param: 5.0               # TV regularization strength (higher = smoother)
-
-  # Optional GLCM texture features (disabled by default)
-  texture_features:
-    enabled: false                 # Set true to enable texture band generation
-    inputs: ["VV_dB", "VH_dB"]
-    metrics: ["contrast", "homogeneity", "entropy", "correlation"]
-    window_size: 5                 # Sliding window size (odd number)
-    distance: 1                    # GLCM pixel-pair distance
-    angles: [0, 90]                # Directions (results averaged)
-    average_angles: true
-    levels: 16                     # Quantization levels (16 or 32)
-    vv_db_range: [-25, 5]
-    vh_db_range: [-32, -5]
-
-  zarr_time_fix:
-    enabled: true                  # Auto-fix time-dimension ordering after processing
-    create_backup: true
-    backup_dir: null               # null = timestamped backup next to original
+  monthly:
+    enabled: true
+    only: true
+    composite_method: median
+    trim_fraction: 0.15       # Used only by trimmed_mean
+    generate_cog: false
+    generate_preview: false
+    blockwise_threads: 1
 ```
+
+Reducers are `median`, `mean`, `min` and `trimmed_mean`; `nanmedian`, `nanmean`
+and `nanmin` are accepted aliases. Aggregation uses valid linear-power values
+from acquisitions passing quality control, independently for each track.
+Use a separate output root when changing the reducer of an existing monthly
+product. To derive monthlies from an already saved scenes Cube, use
+[`derive_cube --monthly`](cube_derivatives.md).
 
 #### Scenes Workflow Processing Options
 
@@ -330,7 +323,7 @@ and return linear power before the output-band conversion. Disabling the
 option leaves scenes unfiltered. The `smonthly` writer independently
 composites unfiltered acquisition mosaics in linear power; enabling scene
 despeckling does not make it composite filtered scenes. Its STAC metadata
-reports the selected reducer (`mean`, `median`, or `min`) rather than a
+reports the selected reducer rather than a
 fixed median label. Existing products are not relabelled in place.
 
 ```yaml
@@ -349,7 +342,8 @@ processing:
 
   # Optional: Generate monthly composites from scenes
   monthly:
-    enabled: false                 # Set true to produce both scenes + monthlies in one run
+    enabled: false                 # Set true for monthly output
+    only: false                    # Keep scenes output when monthly is enabled
     composite_method: "nanmedian"
     generate_cog: true
     generate_preview: true
@@ -368,7 +362,8 @@ Based on `features_*` toggles, output bands vary:
 | All features disabled | VV_dB, VH_dB | 2 |
 | `features_ratio: true` | VV_dB, VH_dB, Ratio | 3 |
 | `features_ratio: true, features_rvi: true` | VV_dB, VH_dB, Ratio, RVI | 4 |
-| `features_glcm: true` | VV_dB, VH_dB, Ratio, RVI + 8 GLCM | 12 |
+| `features_glcm: true`, Ratio and RVI disabled | VV_dB, VH_dB + 8 GLCM | 10 |
+| All three feature toggles enabled | VV_dB, VH_dB, Ratio, RVI + 8 GLCM | 12 |
 
 #### Static Workflow Processing Options
 
@@ -391,7 +386,7 @@ logging:
 #### Minimal Monthly Config
 
 ```yaml
-workflow: "monthly"
+workflow: "scenes"
 
 roi:
   manual_mgrs_tiles: ["50RKV"]
@@ -404,6 +399,16 @@ time:
 
 output:
   base_dir: "./output"
+  formats: {cog: false, preview: false}
+
+processing:
+  spatial_despeckle: false
+  monthly:
+    enabled: true
+    only: true
+    composite_method: median
+    generate_cog: false
+    generate_preview: false
 ```
 
 #### Minimal Scenes Config
@@ -431,6 +436,7 @@ processing:
   
   monthly:
     enabled: false               # Set true to also generate monthly composites
+    only: false
 ```
 
 #### Add Static to the Scenes Config
@@ -447,12 +453,9 @@ production order and pairing rules are in the [workflow guide](workflows.md#stat
 
 ---
 
-## Reference: keys added or not covered above (complete as of v2.3.3)
+## Additional Configuration Keys
 
-Every key below is read by the workflows (the whitelist in
-`src/s1grits/config_schema.py` is the source of truth; `s1grits doctor` and
-the startup warning both flag unknown keys). `tests/test_config_reference_docs.py`
-keeps this document in lockstep with that whitelist.
+The recognized-key list is in `src/s1grits/config_schema.py`; `s1grits doctor` flags unknown keys. Some recognized fields are retained for historical/static compatibility and do not control the scenes writer. `tests/test_config_reference_docs.py` checks reference coverage against that list.
 
 ### Metadata — layered product registry
 
@@ -487,10 +490,7 @@ metadata:
         - processing.features_ratio
 ```
 
-> **Deprecated (removal in v3.0.0):** with neither override set, a
-> `config/s1grits_products.yaml` found under the *current working directory*
-> is still auto-loaded with legacy replace semantics, with a deprecation
-> warning when it differs from the built-ins.
+The registry does not auto-load a `config/s1grits_products.yaml` from the working directory. Supply an overlay explicitly when one is needed.
 
 ### ROI
 
@@ -519,7 +519,7 @@ metadata:
   looks when establishing each track's full burst set.
 - `query.footprint_cache_ttl_days` — on-disk footprint cache lifetime.
 
-### Memory (bounded-memory pipeline, v2.3.3)
+### Memory
 
 - `memory.download_prefetch` — download batch N+1 on a background thread while
   batch N is processed. Holds ONE extra batch resident; the demand-aware
@@ -537,6 +537,12 @@ metadata:
 
 ### Processing
 
+- `processing.intra_pass_mosaic.method` — `first_valid_pixel` (default),
+  opt-in [average](intra_pass_average.md),
+  [bursts_center](intra_pass_center.md), or
+  [nlooks_weighted](intra_pass_looks.md). The weighted strategy requires a pinned
+  local `processing.intra_pass_mosaic.looks_directory`. Each optional strategy has a separate
+  output root, processing identity and documented provenance contract.
 - `processing.incomplete_acquisition` — policy for acquisitions with a genuine
   interior gap: `skip` (default), `write` (keep with NoData gap), `abort`.
 - `processing.interior_hole_max_frac` — interior-NoData fraction of the tile
@@ -548,3 +554,10 @@ metadata:
 - `processing.monthly.blockwise_threads` — threads per tile worker for
   blockwise writes (`auto` divides cores across `parallel.max_workers`); the
   scenes writer reuses this knob.
+
+### Historical and Static Compatibility Fields
+
+- `processing.target_crs` — fallback CRS for the static tile-grid route; paired static adopts its dynamic grid, and scenes derives its grid from MGRS.
+- `processing.texture_features`, `processing.use_roi_mask` and `processing.trim_fraction` — recognized compatibility fields, not controls for current scenes production. Enable scene GLCM with `processing.features_glcm`; set a monthly trimmed-mean fraction through `processing.monthly.trim_fraction`.
+
+The old `post_processing`, `mosaic_strategy` and `zarr_time_fix` blocks do not belong in a current scenes configuration.

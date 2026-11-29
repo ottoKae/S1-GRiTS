@@ -31,6 +31,7 @@ MANIFEST
 # Virtual environments
 .env
 .venv
+/.venv-*/
 env/
 venv/
 ENV/
@@ -79,6 +80,7 @@ desktop.ini
 output*/
 output_*/
 webapp_output/
+.webapp/
 logs/
 *.log
 *.tif
@@ -108,5 +110,13 @@ config/recovery_ecuador/
 scripts/*ecuador*
 scripts/sftp_ecuador*
 
-# Local plans and execution records; public guides stay in docs/.
+# Local plans, execution records and original-document archives.
+# Public guides stay in docs/; exclude the local archive from packages as well.
 /docs/_work/
+
+# Local tools, diagnostic runs and evidence; public helpers live in tools/.
+/tooling/
+# Manuscript work; keep reusable tests tracked.
+/manuscript_analysis_scripts/
+/manuscript_review/
+/Latex/

@@ -2,7 +2,9 @@
 
 ## CLI Reference
 
-S1-GRiTS provides **10+ commands** covering the full workflow: processing, catalog management, analysis, and mosaicking.
+Use `s1grits <command> --help` for the parameters supported by your installation. The same commands are available as `python -m s1grits <command>`.
+
+For a local synthetic Cube walkthrough, see the [existing-Cube quickstart (中文)](getting_started_existing_cube_ZH.md). It uses the development candidate's existing CLI without downloads or cloud services.
 
 ### Command Overview
 
@@ -14,11 +16,22 @@ S1-GRiTS provides **10+ commands** covering the full workflow: processing, catal
 | `s1grits catalog resync` | Rebuild catalog + STAC from filesystem (no re-processing) | All |
 | `s1grits doctor` | Preflight: environment, config, disk, store-grid consistency, resource plan (`--config`, `--network`) | All |
 | `s1grits catalog doctor` | Check catalog/STAC/Zarr consistency (`--strict` to fail on warnings) | All |
-| `s1grits catalog validate` | Validate catalog schema & STAC Item alignment | All |
-| `s1grits catalog inspect` | Global coverage summary | All |
+| `s1grits catalog validate` | Basic Catalog field/date checks; use `catalog doctor` for asset consistency | All |
+| `s1grits catalog inspect` | Catalog coverage summary | All |
 | `s1grits tile inspect` | Single-tile temporal completeness | All |
-| `s1grits mosaic` | Multi-tile monthly mosaic | Monthly |
-| `s1grits mosaic_scenes` | Multi-tile per-scene mosaic | Scenes |
+| `s1grits mosaic` | Legacy multi-tile monthly mosaic | Monthly |
+| `s1grits mosaic_scenes` | Legacy multi-tile per-scene mosaic | Scenes |
+| `s1grits mosaic_grid` | [Explicit input selection and target-grid mosaicking](grid_mosaic.md) | Spatial |
+| `s1grits catalog register` | [Register an existing product in a collection](workflows.md) | Access |
+| `s1grits derive_cube` | [Existing-Cube features, filters and monthly composites](cube_derivatives.md); [temporal interpolation](temporal_interpolation.md) | Analysis |
+| `s1grits view create / materialize` | [Local virtual products and explicit saving](cube_views.md) | Analysis |
+| `s1grits view multitrack` | [Ordered single-track monthly product combinations](multitrack_monthly.md) | Analysis |
+| `s1grits analyze_cusum` | [Optional public CUSUM backend; local experimental adapter](cusum.md) | Analysis |
+| `s1grits analyze_segments` | [Local LandTrendr (default backend), or explicit Earth Engine CCDC/LandTrendr, for one Cube pixel](segmentation.md) | Analysis |
+| `s1grits analyze_segments_batch` | [Experimental local LandTrendr for a small native-grid point set or window](segmentation.md#small-local-point-sets-and-windows) | Analysis |
+| `s1grits grid build/query` | [Build/query stand and geographic-cell indexes](stand-geographic-grid.md) | Spatial |
+| `s1grits points extract` / `s1grits regions export` | [Extract existing local Zarr products](spatial-products.md) | Spatial |
+| `python -m s1grits.opera_spatial plan/update/repair` | [Read OPERA assets into independent point or region products](opera-spatial.md) | Spatial |
 
 ### Help
 
@@ -39,11 +52,11 @@ wheel. Existing files are not overwritten unless `--force` is explicit.
 
 ```bash
 s1grits init my_run.yaml
+# Edit the region, time range and output directory in my_run.yaml.
 s1grits doctor --config my_run.yaml
 ```
 
-This is the supported PyPI quick-start path. Paths under the repository's
-`config/` directory are available only in a source checkout.
+The starter template uses `time.full`; for a short first job, replace that time block with explicit `years` and `months` as shown in the [configuration guide](configuration.md). Paths under the repository's `config/` directory are available in a source checkout.
 
 ---
 
@@ -69,19 +82,16 @@ s1grits process_scenes --config config/s1grits_scenes.yaml
 
 **What it does:**
 1. Query ASF for RTC-S1 bursts
-2. Group bursts by acquisition geometry (orbit, track, frame)
+2. Group bursts by acquisition and relative orbit track, keeping directions separate
 3. Process each acquisition group independently
 4. Write per-track Zarr stores (accumulate time steps)
 5. Optionally generate monthly composites from QC-passing acquisitions
-6. Write COG + preview per scene
-7. Generate STAC Items per scene
+6. Write optional COG and preview exports
+7. Update Parquet catalogs and product metadata
 
 **Output:** `{base_dir}/{TILE}/scenes_{DIR}_{bands}/zarr/s1grits_scenes_{TILE}_{DIR}_TK{track}.zarr`
 
-**Key difference from monthly workflow:**
-- One Zarr store **per acquisition group** (not per tile)
-- Higher temporal resolution (6-12 day revisit)
-- Optional monthly compositing via `processing.monthly.enabled: true`
+Each tile/direction/track/product variant has its own Zarr store. Acquisition timestamps are retained for scenes; `processing.monthly` controls the optional per-track composites. STAC is an explicit export through `catalog resync`, described below.
 
 **Monthly-only mode:**
 
@@ -130,46 +140,45 @@ Rebuild `catalog.parquet` and STAC Items from the filesystem (no re-processing).
 s1grits catalog resync --output-dir ./output
 ```
 
-**When to use:**
-- After manual file edits or deletions
-- After interrupted workflow runs
-- To regenerate STAC Items from existing COGs
-- To fix catalog inconsistencies
+This scans existing production assets and registered product references, rebuilds
+root and tile catalogs, and exports STAC. The default STAC format is GeoParquet;
+to write individual JSON Items, specify:
 
-**What it does:**
-1. Scan all COG files in output directory
-2. Extract metadata (datetime, tile, direction, bands, CRS, bounds)
-3. Rebuild global `catalog.parquet`
-4. Rebuild tile-level `catalog.parquet` files
-5. Regenerate all STAC Item JSON files
-6. Update STAC Collection JSON with new extent/counts
+```bash
+s1grits catalog resync --output-dir ./output --stac-format json
+```
+
+Use `catalog doctor` to inspect a collection before rebuilding it. Resync writes
+metadata; it does not repair incomplete imagery or resume a pending production
+transaction. Resume the original production job first when recovery is required.
+`--no-stac` rebuilds the Parquet catalogs and removes existing STAC exports.
 
 ---
 
 #### Validate Catalog
 
-Check catalog schema and STAC Item alignment.
+Check that the Catalog is readable and contains required fields and usable dates:
 
 ```bash
 s1grits catalog validate --output-dir ./output
 ```
 
-**Checks performed:**
-- Parquet schema matches canonical 30-column schema
-- All required columns present
-- STAC Item JSON files exist for all catalog records
-- STAC Item datetimes match catalog datetimes
-- Asset hrefs in STAC Items are valid paths
+The command exits with `0` for valid basic structure and `1` for validation errors.
+For consistency between Catalog records, referenced Zarr assets and available
+STAC metadata, use:
 
-**Exit codes:**
-- `0`: All checks passed
-- `1`: Validation errors found
+```bash
+s1grits catalog doctor --output-dir ./output
+```
+
+These are software consistency checks, not full STAC schema certification or a
+check of every image pixel.
 
 ---
 
 #### Inspect Global Coverage
 
-Show coverage summary for all tiles.
+Show the dates and coverage represented by Catalog records. A record can reference a whole Zarr store; inspect its internal time axis and masks when checking pixel-level coverage.
 
 ```bash
 s1grits catalog inspect --output-dir ./output
@@ -225,7 +234,7 @@ ASCENDING
 ```
 
 **Interpretation:**
-- **no source data:** ASF has no RTC-S1 data for this month
+- **no source data:** No matching local COG was found; this does not establish whether ASF has source data
 - **COG exists but missing from catalog:** Run `catalog resync` to fix
 - **Zarr exists but no COG:** COG generation was disabled or failed
 
@@ -314,18 +323,18 @@ mosaic_scenes_20240115_ASCENDING.tif
 
 ### Web interface
 
-Launch the browser UI — interactive data discovery, coverage reports, tile/scene
-inspection, mosaic creation, and time-series visualization. See `docs/webapp.md`.
+Launch the Chinese Web interface after installing the `web` extra:
 
 ```bash
-s1grits serve --root <workspace>
+s1grits serve ./workspace
 
-# Custom host/port
-s1grits serve --root <workspace> --host 0.0.0.0 --port 8080
+# Custom local port
+s1grits serve ./workspace --host 127.0.0.1 --port 8080
 ```
 
-> The legacy Streamlit GUI (`s1grits-gui`) was removed in v3.0.0; `s1grits serve`
-> is its replacement.
+See the [Web guide](webapp.md) for supported workflows and token configuration
+when binding a non-local address. The [support matrix](entry_points.md) lists the
+CLI/Python tools available outside the Web interface.
 
 ---
 
@@ -348,11 +357,12 @@ s1grits process_scenes --config config/scenes_ascending.yaml
 s1grits process_scenes --config config/scenes_descending.yaml
 ```
 
-#### Resync Catalog After Interrupted Run
+#### Inspect and Rebuild a Catalog
 
 ```bash
+s1grits catalog doctor --output-dir ./output
+# Rebuild metadata when needed, after production recovery has completed.
 s1grits catalog resync --output-dir ./output
-s1grits catalog validate --output-dir ./output
 s1grits catalog inspect --output-dir ./output
 ```
 
