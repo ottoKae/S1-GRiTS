@@ -12,9 +12,35 @@ analysis code. No private manuscript, author map directory or original SAR
 imagery was supplied to the replay commands. The Python 3.12 quickstart
 environment was reused; this was not a new dependency installation.
 
+## What was reproduced
+
+Successful command execution does not by itself establish complete experiment
+reproduction. The checks here have different starting points:
+
+| Validation scope | Starting input | Checks covered here |
+|---|---|---|
+| Figure regeneration | Frozen display/statistics tables | Figure 9 heatmap and Figure 5 e–h curves |
+| Retained-result verification or aggregation | Archived summaries, measurements and comparison records | Tables 3/4, download and cube summaries in Tables 6/7, and Supplementary Table 2 |
+| Partial scientific recalculation | Retained event-level arrays after upstream burst selection/fusion | Table 5 source-condition statistics; upstream fusion and single-pass image comparisons were not recomputed |
+| End-to-end experiment reproduction | Identified source SAR observations, processing implementation and environment | Not validated by this audit |
+
+The appropriate availability statement is: **Selected analysis code and
+experimental evidence are publicly archived. Current validation covers figure
+regeneration, retained-result checks and selected statistical recalculations;
+end-to-end reproduction from original SAR observations has not been verified.**
+
+On 30 November 2026, both the record API and its latest-version endpoint still
+identified record 24622165. Neither
+`S1GRiTS_Q2_heatmap_reproducibility_20261129.zip` nor
+`S1GRiTS_Q2_heatmap_reproducibility_20261129_v8.zip` appeared in that attachment
+list. This status was checked online, not inferred from a local README. The
+final Figure 9 renderer is public in the research branch, but its standalone
+addendum and case-summary input are not thereby archived in Zenodo.
+
 ## Results
 
-**Replayed** means the command ran and the stated output check passed.
+**Replayed** means the command ran and the stated output check passed at the
+starting point defined above; it does not mean a full experiment was repeated.
 **Source checked** means retained values or inputs were inspected, without a
 new calculation from original imagery. **Pending** identifies an unverified or
 incomplete public route. Authored diagrams and specification tables have no
