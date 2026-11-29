@@ -141,7 +141,7 @@ names are in [Published components](../DATA_RELEASES.md).
 | Figure 5 e–h | C + S | `python src/figure5_crop_timeseries.py --out reproduced/figure5_curves --extra-series experiments/figure5-layout-20261123/annual_crops_20261125/results --natural-series experiments/figure5-eight-classes-20261125 --split-classes` | Replayed on 30 November: eight classes, 6,722 statistics rows and PDF/PNG/SVG |
 | Figure 5 complete | S + prepared display supplement | `src/figure5_product_layout.py`; [commands](DISPLAY_REPLAY.md) | Replayed: maps pixel-identical; 6,722 statistics rows agree; full layout has legend differences |
 | Figure 6 | S + prepared display supplement | `src/plot_figure9_eight_sites_polar.py --seven-regions --tick-step 1.5 --out reproduced/figure6` | Replayed: adopted PDF pixel-identical at 144 dpi; supplement publication pending |
-| Figures 7, 8; Supplementary Figure 1 | S + current repository code | Q1 renderer with `--replay-root .`; [full commands](DISPLAY_REPLAY.md) | Public-input rendering passed; source/hash checks active, summaries and display support agree; PDF pixels differ across plotting environments |
+| Figures 7, 8; Supplementary Figure 1 | S + current repository code | Q1 renderer with `--replay-root .`; [full commands](DISPLAY_REPLAY.md) | Public-input rendering passed; source/hash checks active; all three PDFs pixel-identical at 144 dpi using the tested Q1 environment (Matplotlib 3.11.0) |
 | Archived Q2 v10 | C + S | `experiments/q2-dotplot-compact-20261127/v10/q2_track_organization_dotplot_v10.py` | Historical dot plot |
 | Current Figure 9 | Same frozen Q2 display CSV; latest script in this directory or the separate Q2 attachment | Heatmap command above | Four-panel PDF/PNG/SVG; 108 values and 12 missing cells |
 | Table 1; Supplementary Tables 1, 3 | Product specifications and archived configuration metadata | Authored tables; no numerical generator | Check cited definitions and configurations |
@@ -155,7 +155,8 @@ names are in [Published components](../DATA_RELEASES.md).
 The map/analysis plotting scripts additionally use SciPy, Rasterio, GeoPandas,
 PyArrow, PyMuPDF (`fitz`), Pillow, PyProj, Shapely, Pyogrio, Affine, Bottleneck and
 Zarr. Use each frozen environment for full experimental reruns. The tested display versions are supplied in `requirements-maps.txt`;
-these were checked in an existing Python 3.14 environment, not a fresh install. The quickstart environment
+these were checked in an existing Python 3.14 environment, not a fresh install.
+Q1 uses `requirements-q1-figures.txt` separately to match its adopted rendering. The quickstart environment
 also passed the Figure 5 curve and Supplementary Table 2 replay; the Table 5
 event-array replay used the existing Python 3.12 analysis environment. Local
 author-input redraws are not public-only tests.

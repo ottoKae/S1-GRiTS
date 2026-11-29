@@ -39,4 +39,5 @@ The adopted map composition entries are listed in
 for traceability. The [30 November audit](REPRODUCTION_AUDIT.md) identifies
 the prepared display supplement and its publication status.
 [Display replay](DISPLAY_REPLAY.md) supplies the tested commands and distinguishes
-map rendering from scientific recalculation.
+map rendering from scientific recalculation. [Input sources](MAP_INPUT_SOURCES.md)
+records provider terms and the specific materials still held from redistribution.

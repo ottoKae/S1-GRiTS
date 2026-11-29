@@ -99,7 +99,7 @@ python src/q1_source_closeout.py --prior experiments/explore-q1-fusion-20261124 
 
 ## Q1：Figures 7、8 及补充空间图
 
-推荐使用新增加的可选 `--replay-root .` 路线；[完整命令与验收结果](DISPLAY_REPLAY.md) 已提供。2026-11-30 从公开 source-data ZIP 在独立目录跑通两条命令，生成三幅图；原收据与数组哈希检查保持启用，两份数值摘要和显示支持一致。采用图与本次环境的 Matplotlib 版本不同，未承诺像素级一致。下面保留历史 Linux 部署方式供追溯。
+推荐使用新增加的可选 `--replay-root .` 路线；[完整命令与验收结果](DISPLAY_REPLAY.md) 已提供。2026-11-30 从公开 source-data ZIP 在独立目录跑通两条命令，生成三幅图；原收据与数组哈希检查保持启用，两份数值摘要和显示支持一致。随后使用 `requirements-q1-figures.txt` 对应的 Matplotlib 3.11.0 补测，三幅 PDF 在 144 dpi 下均与采用图逐像素一致。下面保留历史 Linux 部署方式供追溯。
 
 本次从远端补回了实际渲染数组：11 组 VV 的 `abs_mean_diff`、`mean_abs_diff`、`loyo_mean_gain`，对应 `SD_delta`、两个瓦片 DEM、逐轨 LIA/ANF/valid、几何分箱表和最终块收据。它们是冻结统计的显示输入，不是重新推理生成的结果。取回后逐文件核对远端 SHA256；大体量原始 burst 与全体像元计算 NPZ 没有重复打包。
 

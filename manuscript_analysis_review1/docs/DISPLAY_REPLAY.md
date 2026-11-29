@@ -19,7 +19,9 @@ published Zenodo attachment**. It supplies selected map geometries, hillshades,
 frozen display panels, grid files and the missing case-summary table. Its
 manifest records each payload hash and transformations; old archives and
 execution receipts remain unchanged. Third-party source attribution and
-redistribution terms must be resolved before publishing the map supplement.
+redistribution terms must be resolved before publishing the map supplement;
+[source-specific findings](MAP_INPUT_SOURCES.md) identify the Esri background
+and the unresolved lineage/metadata rather than treating all inputs alike.
 
 Once supplied, extract the supplement into the same analysis directory. Run
 all commands below from that directory. The tested display environment is
@@ -50,6 +52,15 @@ not a query against the current provider catalog.
 
 ## Figures 7, 8 and Supplementary Figure 1: portable Q1 paths
 
+Use a separate Q1 plotting environment with the tested dependencies:
+
+```sh
+python -m pip install -r requirements-q1-figures.txt
+```
+
+This uses Matplotlib 3.11.0, matching the adopted Q1 figures. Keep the map
+and Figure 9 environment on the versions in `requirements-maps.txt`.
+
 The optional `--replay-root` selects the extracted archive. It replaces only
 access paths; source contracts, array hashes, receipt hashes and display
 support checks remain active. No Linux mount or rewritten historical JSON is
@@ -66,10 +77,11 @@ second writes `Figure7_17MQV_VV_selected.pdf` (current Figure 8) and
 and new receipts. Use new output directories, as required by this renderer.
 
 Both summaries match the adopted summaries within absolute/relative tolerance
-`1e-12`; layout, masks and display-support receipt fields match. The PDF renders
-are not pixel-identical: the adopted PDFs report Matplotlib 3.11.0, whereas
-this replay used 3.10.8. No plotting formula or scientific array was changed
-to accommodate the path relocation.
+`1e-12`; layout, masks and display-support receipt fields match. With the tested
+Python 3.14.2 / Windows environment and Matplotlib 3.11.0, all three PDFs are
+pixel-identical to the adopted figures at 144 dpi. No plotting formula or
+scientific array was changed. An earlier 3.10.8 replay had rendering differences;
+the Q1 dependency file records the version that removed them.
 
 ## Map layouts: prepared supplement required
 
@@ -102,6 +114,8 @@ python src/q2_track_organization_case.py --reference experiments/q2-reference-sc
 `case_summary.csv` and `case_metrics.json` reproduce the retained 17MQV native
 forest VV example for 2017–2025, including its 367,932-pixel spatial support.
 The three summary rows and paired-change metrics agree within `1e-12`; input
-hashes match the original case receipt. This recalculates a case from retained
+hashes match the original case receipt. The unchanged 80,790-byte v8 addendum
+also passed both heatmap and case commands after standalone extraction; it needs
+no map supplement. It remains unpublished. This recalculates a case from retained
 summary tables, not from original observations. The heatmap itself uses the
 already-public display CSV; its command is in [Paper reproduction](PAPER_REPRODUCTION.md).

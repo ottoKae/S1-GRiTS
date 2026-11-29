@@ -61,8 +61,8 @@ analysis command.
 | Figure 5 e–h | Source ZIP's four time-series batches; `src/figure5_crop_timeseries.py` | **Replayed:** eight classes, 6,722 statistics rows, PDF/PNG/SVG generated; source-table hashes checked by the renderer. No cross-environment pixel-identity claim |
 | Figure 5 a–d / complete layout | Source ZIP + prepared adopted display assets; `src/figure5_product_layout.py` | **Replayed with local supplement:** maps pixel-identical; 6,722 statistical rows agree within 1e-12 after class-label normalization; complete layout has legend differences |
 | Figure 6 | Source ZIP + prepared adopted RGB panels, boundaries and layout JSON | **Replayed with local supplement:** adopted seven-panel PDF pixel-identical at 144 dpi |
-| Figure 7 | Public source ZIP + current Q1 renderer with `--replay-root . --mpu-only` | **Replayed:** source/hash checks pass; summary and display-support checks match; PDF pixels differ from adopted rendering |
-| Figure 8 | Public source ZIP + current Q1 renderer with `--replay-root . --selected-mqv` | **Replayed:** same source/hash, summary and support checks as Figure 7; PDF pixels differ |
+| Figure 7 | Public source ZIP + current Q1 renderer with `--replay-root . --mpu-only` | **Replayed:** source/hash, summary and support checks pass; Matplotlib 3.11.0 output pixel-identical at 144 dpi |
+| Figure 8 | Public source ZIP + current Q1 renderer with `--replay-root . --selected-mqv` | **Replayed:** source/hash, summary and support checks pass; Matplotlib 3.11.0 output pixel-identical at 144 dpi |
 | Figure 9 | Published v10 display CSV plus this repository's final renderer | **Replayed:** PDF/PNG/SVG generated, 108 valid cells and 12 missing cells; `ppt_layout_v8` recorded |
 | Table 1 | Cited OPERA product definitions | Authored specification table; no numerical generator |
 | Table 2 | Public source ZIP; `tooling/reproduce_table2.py` | **Replayed:** six burst-footprint counts, 24 platform counts, six totals and two tile date ranges match the paper |
@@ -71,7 +71,7 @@ analysis command.
 | Table 5 | Retained event arrays and single-pass comparison CSV; `src/q1_source_closeout.py` | **Replayed / source checked:** source-condition, fixed-common and contribution summaries regenerated within absolute/relative tolerance 1e-12; 12 displayed within-track values and eight range endpoints agree with the paper. Single-pass image calculations were not rerun |
 | Table 6 | Source ZIP plus RTC retest ZIP; two `recompute.py` entries | **Replayed:** both CSV summaries are byte-identical to the archives; the paper joins these outputs |
 | Table 7 | Six-route evidence ZIP; `update_table7.py --data-only` | **Replayed:** `table7_values.json` is byte-identical to the archive |
-| Supplementary Figure 1 | Public source ZIP; Q1 `--replay-root . --selected-mqv` | **Replayed:** generated alongside Figure 8; layout/support checks match; PDF pixels differ |
+| Supplementary Figure 1 | Public source ZIP; Q1 `--replay-root . --selected-mqv` | **Replayed:** generated alongside Figure 8; Matplotlib 3.11.0 output pixel-identical at 144 dpi |
 | Supplementary Table 1 | Curated metadata definitions | Authored schema table; no numerical generator |
 | Supplementary Table 2 | Source ZIP warp records; `summarize.py --data-only` | **Replayed:** both numerical CSVs are byte-identical; 20/36 approximate and 36/36 exact-transform checks reconstructed from retained records. Raster reprojection was not rerun |
 | Supplementary Table 3 | Frozen client configurations and software records | Authored configuration table; no standalone generator verified |
@@ -83,16 +83,20 @@ which is not listed in the checked science record. The locally prepared v8
 addendum contains it but is not yet a public Zenodo attachment. The prepared
 display supplement now also contains this input: its three case rows and
 paired-change metrics were recomputed within tolerance 1e-12, and input hashes
-match the frozen case receipt. This is retained-summary recalculation.
+match the frozen case receipt. Both commands also passed from a fresh
+standalone extraction of the unchanged v8 addendum, independently of all map
+inputs. This is retained-summary recalculation, not publication.
 
 ## Remaining public input work
 
 1. **Publish the prepared supplement:** complete source attribution and
    redistribution checks for external vectors, hillshades and boundaries, then
-   publish the verified payload and checksums. Preparation is not publication.
-2. **Resolve exact-display expectations:** Figure 5 has legend-layout differences;
-   Q1 summary/support checks pass but the replay and adopted PDFs use different
-   Matplotlib versions. Their pixel identity remains unverified.
+   publish the verified payload and checksums. [Source-specific findings](MAP_INPUT_SOURCES.md)
+   identify which materials have clear provider terms and which must be held.
+   Preparation is not publication.
+2. **Document Figure 5 display differences:** numerical and map-panel checks
+   pass, but the complete layout retains small legend-rendering differences.
+   Q1 pixel identity is now verified using Matplotlib 3.11.0.
 3. **Update public attachment links after publication:** include the Figure 9
    case input and selected map displays without replacing old archives or
    adopting the reconstructed Henan panel.
