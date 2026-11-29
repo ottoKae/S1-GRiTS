@@ -51,6 +51,12 @@ from `src/`, package-data rules and the wheel. The bilingual console remains on
 
 ## 2. Version and tag contract
 
+If a tag-triggered workflow fails before publication, keep the remote tag unchanged.
+After fixing the workflow on main, dispatch **Build Wheels** from main with
+`release_tag` set to that existing tag and `publish: true`. Validation, tests and
+builds check out the requested tag; the resulting release uses that tag too.
+Check GitHub and PyPI first: never replay publication over an existing package version.
+
 The following values must agree exactly:
 
 - `[project].version` in `pyproject.toml`;
