@@ -30,6 +30,11 @@ on:
         type: boolean
         required: true
         default: false
+      release_tag:
+        description: "Existing tag to replay without moving it (optional)"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -42,10 +47,12 @@ jobs:
       package-version: ${{ steps.version.outputs.package-version }}
       is-prerelease: ${{ steps.version.outputs.is-prerelease }}
       should-publish: ${{ steps.version.outputs.should-publish }}
+      release-tag: ${{ steps.version.outputs.release-tag }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - uses: actions/setup-python@v5
         with:
@@ -56,15 +63,15 @@ jobs:
         shell: bash
         env:
           MANUAL_PUBLISH: ${{ github.event.inputs.publish || 'false' }}
+          REQUESTED_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
+          TAG="${REQUESTED_TAG}"
 
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             echo "Manual workflow_dispatch run: build/test only unless publish=true."
-            TAG="${GITHUB_REF_NAME}"
             SHOULD_PUBLISH="${MANUAL_PUBLISH}"
           else
-            TAG="${GITHUB_REF_NAME}"
             SHOULD_PUBLISH="true"
           fi
 
@@ -74,11 +81,11 @@ jobs:
               exit 1
             fi
 
-            # checkout(fetch-depth: 0) already fetched tags. Fetching --tags
-            # again can try to replace checkout's peeled local tag with the
-            # annotated remote tag and fail with "would clobber existing tag".
+            # checkout may peel the runner's local tag to a commit. Restore
+            # only this local ref; the published remote tag is never changed.
+            git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
             git fetch origin main
-            if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            if ! git merge-base --is-ancestor HEAD origin/main; then
               echo "::error::Release tag ${TAG} must point to a commit reachable from origin/main"
               exit 1
             fi
@@ -114,6 +121,7 @@ jobs:
           fi
 
           echo "package-version=${PYPROJECT_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "release-tag=${TAG}" >> "${GITHUB_OUTPUT}"
           echo "is-prerelease=${IS_PRERELEASE}" >> "${GITHUB_OUTPUT}"
           echo "should-publish=${SHOULD_PUBLISH}" >> "${GITHUB_OUTPUT}"
 
@@ -121,10 +129,11 @@ jobs:
         shell: bash
         env:
           SHOULD_PUBLISH: ${{ steps.version.outputs.should-publish }}
+          RELEASE_TAG: ${{ steps.version.outputs.release-tag }}
         run: |
           set -euo pipefail
           if [[ "${SHOULD_PUBLISH}" == "true" ]]; then
-            python tools/release_check.py --release-tag "${GITHUB_REF_NAME}"
+            python tools/release_check.py --release-tag "${RELEASE_TAG}"
           else
             python tools/release_check.py
           fi
@@ -142,6 +151,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-tag.outputs.release-tag }}
 
       - uses: actions/setup-python@v5
         with:
@@ -180,6 +191,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-tag.outputs.release-tag }}
 
       - uses: actions/setup-python@v5
         with:
@@ -231,7 +244,8 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          name: S1-GRiTS ${{ github.ref_name }}
+          tag_name: ${{ needs.validate-tag.outputs.release-tag }}
+          name: S1-GRiTS ${{ needs.validate-tag.outputs.release-tag }}
           files: dist/*
           generate_release_notes: true
           prerelease: ${{ needs.validate-tag.outputs.is-prerelease == 'true' }}
