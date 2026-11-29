@@ -62,109 +62,19 @@ The entire `_work/` directory is excluded from Git and source distributions. Pub
 must stand on their own without links to it. Keep reusable tests in `tests/`; dataset-specific
 processing evidence remains with the delivered data, not solely in local work notes.
 
-## For Reviewers — Paper ↔ Code
+## Reproduce the paper
 
-> This repository is the **open-source implementation of the manuscript** below. This section lets reviewers (1) confirm that every key technique described in the paper is actually implemented, and (2) reproduce the reported figures and tables.
+Start with the [paper reproduction guide](manuscript_analysis_review1/docs/PAPER_REPRODUCTION.md):
+download four public archives, install a lightweight Python environment, and
+redraw the final Figure 9 layout using the current renderer or verify Tables 3, 6 and 7. The guide maps every current paper
+figure and table to its inputs, commands and expected outputs.
 
-**Manuscript:** *Sentinel-1 Gridded Time Series (S1-GRiTS): Geometry-traceable SAR Data Cubes for decadal vegetation monitoring in cloud-prone regions* — Rao et al., 2026 (under review).
+[Code and experimental evidence](https://doi.org/10.5281/zenodo.24622165) |
+[All published datasets](manuscript_analysis_review1/DATA_RELEASES.md) |
+[Research code](manuscript_analysis_review1/README.md)
 
-**Software:** `s1grits` — [GitHub](https://github.com/ottoKae/S1-GRiTS) · [PyPI](https://pypi.org/project/s1grits/) (`pip install s1grits`).
-
-**Validation testbed:** mainland Ecuador, MGRS tile **17MPU**, 2017–2025.
-
-### Key technique → implementation map
-
-Each row links a core methodological claim in the paper to the module/function and the CLI entry point that runs it.
-
-| Paper technique (section) | Implemented in | Run via |
-|---|---|---|
-| **Burst-first deterministic acquisition grouping** by `(mgrs_tile_id, acq_group_id_within_mgrs_tile, pass_id)` + `track_token`, `pass_id` 6-day cycle (§3.1, Table 2) | `asf_tiles.py` (`extract_pass_id`, group/`track_token` build), `dist_enum.py` | `s1grits process_scenes` |
-| **First-valid-pixel mosaicking** (source control, *not* radiometric fusion) (§3.1) | `asf_output_writing.py` → `_mosaic_align()` ("first burst covering each pixel wins") | scenes workflow and its static post-stage |
-| **Orbit-direction separation + one Zarr per acquisition group** (§3.2) | `workflow_scenes.py`, `asf_output_writing.py` → `merge_acq_group_zarrs()` | `s1grits process_scenes` |
-| **Cloud-native S3 streaming, zero-disk, in-memory virtual file → rasterio → float32** (§3.3) | `asf_io.py` (`rasterio.io.MemoryFile`), `rtc_s1_io.py` (streaming HTTP session) | `s1grits process_scenes` and its static post-stage |
-| **Adaptive temporal batching + memory-bounded parallelism** (Eq. 1–2, §3.3) | `memory_manager.py` (`detect_system_memory` via psutil, `select_batch_strategy`/`chunk_time_by_strategy`: yearly/quarterly/monthly) | `parallel` / `memory` config blocks |
-| **Temporal median compositing + TV-Bregman despeckle before tile-clip** (§3.2) | `asf_io.py` → `load_and_despeckle_rtc_strict` (`tv_bregman`), `asf_array_processing.despeckle_2d` | `s1grits process_scenes` (`processing.monthly`) |
-| **Incremental, appendable Zarr cube + STAC 1.1.0 + Parquet catalogs** (§3.2) | `stac_builder.py` (`STAC_VERSION = "1.1.0"`, datacube ext v2.3.0), `catalog_sync.py`, `canonical_catalog_schema.py` | `s1grits catalog inspect` |
-| **Static acquisition-geometry layers** (LIA, inc. angle, layover/shadow, looks, ANF β0/σ0) (§2.2, §4.1) | `workflow_static.py` (`local_inc_angle`, `inc_angle`, `ls_map`, `number_of_looks`, `rtc_anf_beta0`, `rtc_anf_sigma0`) | scenes YAML or `s1grits static ensure` |
-| **Cross-orbit (ASC–DESC) backscatter offset quantification vs. LIA/ANF** (§3.4, §4.3, Table 3) | `manuscript_analysis_scripts/c05_t03_*`, `c05_f07_*` | run scripts (see below) |
-
-### Dynamic/static co-location and pairing contract
-
-Dynamic backscatter cubes and their acquisition-geometry layers belong to one
-logical data cube. They therefore share one `output.base_dir` and one root
-`catalog.parquet`. The products are siblings under each MGRS tile—not separate
-archives and not nested inside one another:
-
-```text
-{base_dir}/
-  catalog.parquet
-  17MNV/
-    smonthly_ASCENDING/
-      zarr/s1grits_smonthly_17MNV_ASCENDING_TK18.zarr
-    static_ASCENDING/
-      zarr/s1grits_static_17MNV_ASCENDING_TK18_Nxx.zarr
-```
-
-Static data has exactly two production entry points: enable the static
-post-stage in a `workflow_scenes` YAML, or run `s1grits static ensure` against
-an already cataloged dynamic product. A standalone static YAML is deliberately
-unsupported because it could silently select a different grid or geometry.
-
-RTC-STATIC values are always **raw-aligned**. The six source variables are
-stored without speckle filtering, spatial filtering, normalization, temporal
-compositing, or derived features. Only the geometric mosaicking/reprojection
-needed to place them on the authoritative dynamic pixel grid is allowed. This
-policy does not change when the dynamic scenes use spatial filtering.
-
-Pairing is geometry-strict. A dynamic `smonthly` store and a `static` store
-may be combined only when they share the track-level key
-`geometry_group_id = tile_id + flight_direction + track`. Burst count remains
-provenance and is not part of this join key. A tile with more than one track
-has one static product per matching acquisition geometry; static layers from
-one track must never be attached to another track.
-
-For production, `workflow_static` uses the matching `scenes` or `smonthly`
-store as its grid authority and copies its CRS, affine transform, shape,
-`x`/`y` coordinates, and canonical `grid_id`. The six OPERA RTC-STATIC
-variables are stored once as 2-D `(y, x)` arrays; dynamic backscatter remains
-3-D `(time, y, x)`. `CubeResolver` selects both products from the same catalog
-by tile, direction, and track, and keeps static variables 2-D. Broadcasting is
-deferred until a spatial patch or model batch requests it; static data is never
-duplicated along the full time axis in the archive.
-
-### Reproducing the paper's figures & tables
-
-The `manuscript_analysis_scripts/` directory contains the exact scripts used to produce the published results:
-
-| Script | Reproduces |
-|---|---|
-| `c01_f5a_gridded_composites_mosaics_ECU.py`, `c01_f5a_gridded_composites_17MPU.py` | **Fig. 5a** — Ecuador mosaic & tile 17MPU composite |
-| `c04_f08_gridded_composites_mosaics_DEU.py` | **Fig. 8** — multi-region scalability (Bayern / Sahel / GBA / New Britain) |
-| `c05_f07_evaluation_cross_orbit_offsets_LIA_ANF.py` | **Fig. 7** — cross-orbit offset spatial maps & LIA/ANF heatmaps |
-| `c05_t03_evaluation_orbit_paris_offsets.py` | **Table 3** — ASC–DESC vs. within-orbit offset statistics |
-
-**Published data products (Zenodo, no login/embargo):**
-- Ecuador monthly DESC composites & mosaic (Jan 2026) — [10.5281/zenodo.20607389](https://doi.org/10.5281/zenodo.20607389)
-- Tile 17MPU ASC gridded time series 2017–2025 — [10.5281/zenodo.20589543](https://doi.org/10.5281/zenodo.20589543)
-- Tile 17MPU DESC gridded time series 2017–2025 — [10.5281/zenodo.20607919](https://doi.org/10.5281/zenodo.20607919)
-- Multi-region scalability composites — [10.5281/zenodo.20604391](https://doi.org/10.5281/zenodo.20604391)
-- Pixel-level orbit-pair statistics & static geometry — [10.5281/zenodo.20607604](https://doi.org/10.5281/zenodo.20607604)
-
-### Reproduce the headline result in 3 commands
-
-```bash
-# 1. Generate the geometry-consistent gridded time series for the paper's study tile
-s1grits process_scenes --config config/s1grits_scenes.yaml      # edit: manual_mgrs_tiles: ["17MPU"]
-
-# 2. Generate the static acquisition-geometry layers (LIA, ANF β0) used in the offset analysis
-s1grits static ensure --output-dir ./output --product-label smonthly_ASCENDING
-
-# 3. Quantify cross-orbit ASC–DESC offsets (paper Table 3 / Fig. 7)
-python manuscript_analysis_scripts/c01_f5a_gridded_composites_17MPU.py
-```
-
----
-
+The quickstart replays retained measurements. Full image processing and map
+redrawing have additional inputs and environments, listed in the guide.
 
 ## Features
 

@@ -1,0 +1,22 @@
+{
+  "tile": "17MQV",
+  "tracks": [
+    "A18",
+    "A120",
+    "D40",
+    "D142"
+  ],
+  "archive": "inputs/17MQV/archive",
+  "raw": "inputs/17MQV/raw",
+  "products": "inputs/17MQV/products",
+  "frame": "inputs/17MQV/frame",
+  "points": "inputs/17MQV/Q1_pilot_30_points.csv",
+  "pilot_points": [
+    "MQV_P001",
+    "MQV_P005",
+    "MQV_P006",
+    "MQV_P007",
+    "MQV_P008"
+  ],
+  "out": "reproduced/q2_17MQV"
+}

@@ -1,0 +1,156 @@
+# Reproduce the paper
+
+Start with the current Q2 heatmap and Tables 3, 6 and 7 using the inputs below.
+These commands redraw retained data and recompute measurements; they do not
+download SAR imagery or rerun performance benchmarks.
+
+Numbers follow the revised manuscript on 29 November 2026. Historical filenames
+are unchanged: `Figure6_17MPU` is current Figure 7, `Figure7_17MQV` is current
+Figure 8, and the `table4` validator checks current Table 3.
+
+Figure 9 uses the four-panel heatmap adopted on 29 November 2026, with the
+same frozen display CSV as the archived v10 dot plot. This directory includes
+the final `ppt_layout_v8` renderer, its helper and the case-summary script. The separate attachment
+`S1GRiTS_Q2_heatmap_reproducibility_20261129_v8.zip` contains these scripts and
+their frozen inputs; it is prepared locally and is not yet in the Zenodo record.
+
+## Download and extract
+
+Download the following from [Zenodo 24622165](https://doi.org/10.5281/zenodo.24622165).
+
+| Attachment | Size | Purpose |
+|---|---:|---|
+| `S1GRiTS_reproducibility_code_20261129.zip` | 7.24 MB | Frozen analysis code and replay inputs |
+| `S1GRiTS_manuscript_source_data_20261128.zip` | 2.10 GB | Q2 display CSV, Q1 source tables and download measurements |
+| `S1GRiTS_Q3_RTC_retest_evidence_20261129.zip` | 0.45 MB | Adopted RTC rows of Table 6 |
+| `S1GRiTS_Q3_six_cube_evidence_20261128.zip` | 2.21 MB | Six-route Table 7 |
+| `SHA256SUMS.txt` | Text | Archive checksums |
+
+The larger tile numerical parts and continental rasters are unnecessary for
+these five checks. The computation is lightweight, but the source-data archive
+still requires a 2.10 GB download. Verify SHA256 against the published checksum
+file. Keep downloaded sidecars outside the extracted working directory.
+
+Create a new parent directory with `downloads/` and `manuscript_analysis_review1/`. Put the archives
+in `downloads/`, then run from the parent:
+
+```sh
+python -m zipfile -e downloads/S1GRiTS_reproducibility_code_20261129.zip manuscript_analysis_review1
+python -m zipfile -e downloads/S1GRiTS_manuscript_source_data_20261128.zip manuscript_analysis_review1
+python -m zipfile -e downloads/S1GRiTS_Q3_RTC_retest_evidence_20261129.zip manuscript_analysis_review1
+python -m zipfile -e downloads/S1GRiTS_Q3_six_cube_evidence_20261128.zip manuscript_analysis_review1
+```
+
+ZIP members already contain `src/`, `tooling/` and `experiments/`: do not add
+another level. Keep the ZIPs unchanged. Some aggregators regenerate archived
+CSV/JSON filenames in the extracted working copy.
+
+For current Figure 9, also copy the repository's
+[final renderer](../src/q2_track_organization_heatmap_ppt_layout.py) and
+[drawing helper](../src/q2_track_organization_heatmap.py) into the extracted
+`src/` directory, preserving their filenames. The published code ZIP predates
+this layout. The local v8 addendum provides a self-contained alternative once supplied.
+
+## Install the lightweight environment
+
+Use Python 3.12, from the parent directory:
+
+```sh
+python -m venv .venv
+# Windows PowerShell:
+.venv/Scripts/Activate.ps1
+# Linux/macOS instead: source .venv/bin/activate
+python -m pip install numpy==2.5.1 pandas==3.0.5 matplotlib==3.11.1
+cd manuscript_analysis_review1
+```
+
+The repository also provides these pins in `requirements-quickstart.txt`.
+That new file is not inside the frozen Zenodo code ZIP, so the explicit command
+above works with the public snapshot alone. Installing `s1grits` is unnecessary
+for these checks and does not install all paper plotting dependencies.
+
+## Run five checks
+
+All commands run inside the extracted `manuscript_analysis_review1/`.
+
+**Figure 9: Q2 heatmap**
+
+```sh
+python src/q2_track_organization_heatmap_ppt_layout.py --data experiments/q2-dotplot-compact-20261127/v10/q2_track_organization.csv --out reproduced/q2_heatmap
+```
+
+Expected: `Figure9_python_ppt_layout.pdf`, `.png` and `.svg` under
+`reproduced/q2_heatmap/`, with 108 valid values and 12 missing cells.
+The reference PNG was reproduced pixel for pixel using Python 3.14.2,
+NumPy 2.4.1, Pandas 3.0.0, Matplotlib 3.10.8 and Arial on Windows;
+see [reference rendering dependencies](../requirements-figure9.txt).
+The Python 3.12 quickstart also reproduces the values, but font metrics and
+rendering can differ. These plotting scripts run independently of the software package.
+The separate Q2 attachment also includes `README_Q2_HEATMAP.md`, with the
+standalone commands and case-summary reproduction for the Results example.
+
+**Table 3: Q1 spatial summaries**
+
+```sh
+python tooling/diagnostics/q1-figure7-20261121/validate_spatial_summary.py --summary experiments/q1-figure7-20261121/loyo_spatial_01/pixel_summary.csv --out reproduced/q1_table4_acceptance.json
+```
+
+Expected: successful JSON checks of 22 rows, 66 means and 44 counts.
+This checks summaries, not all original pixel arrays.
+
+**Table 6: non-RTC rows and adopted RTC retest**
+
+```sh
+python tooling/diagnostics/q3-delivery-total-20261127/recompute.py
+python tooling/diagnostics/q3-rtc-client-comparison-20261127/recompute.py --output experiments/q3-rtc-client-comparison-20261127/retest_20261128
+```
+
+Expected: `experiments/q3-delivery-total-20261127/summary.csv` and
+`experiments/q3-rtc-client-comparison-20261127/retest_20261128/summary_delivery.csv`
+match the archived bytes. Adopted RTC delivery means round to **6.12 and 6.15
+minutes**, for S1-GRiTS and ASF. The older 6.45/5.22-minute rows are historical.
+The final manuscript table joins these two CSV sources.
+
+**Table 7: six-route benchmark**
+
+```sh
+python tooling/diagnostics/q3-cube-comparison-20261128/update_table7.py --data-only
+```
+
+Expected: `experiments/q3-cube-comparison-20261128/evidence/table7_values.json`
+matches the archived bytes. No private TeX or performance rerun is required.
+
+## Complete figure and table index
+
+**C** = code ZIP, **S** = manuscript source-data ZIP, **R** = Ecuador reference
+materials ZIP, all from record 24622165. Record links and exact numerical part
+names are in [Published components](../DATA_RELEASES.md).
+
+| Paper item | Required attachments / inputs | Entry and environment | Expected result / verification scope |
+|---|---|---|---|
+| Figures 1, 4 | Author PowerPoint sources, outside verified C | PowerPoint export | Workflow diagrams; no public scripted entry yet |
+| Figure 2 | S + R + original vector basemaps/hillshades/terrain | Repository `src/plot_figure2_crop_types.py --mag2020 --mqv`; [map inputs](PATHS_AND_INPUTS.md) | Study-area PDF; extra assets and map environment needed |
+| Figure 3 | S + R + frozen upper PDF and grid parquet files | Repository `src/figure3_burst_geometry.py --out reproduced/figure3` | Burst PDF; map environment and extra assets needed |
+| Figure 5 e–h | C + S | `python src/figure5_crop_timeseries.py --out reproduced/figure5_curves --extra-series experiments/figure5-layout-20261123/annual_crops_20261125/results --natural-series experiments/figure5-eight-classes-20261125 --split-classes` | Eight-class curves; plotting environment, outside the five-check acceptance |
+| Figure 5 complete | C + S + Ecuador record + frozen South America overview/layout assets | `src/figure5_product_layout.py`; repository version adds `--source-component`; [map inputs](PATHS_AND_INPUTS.md) | Full layout; native-product ZIPs alone do not imply all overview assets are supplied |
+| Figure 6 | Regional record plus frozen RGB panels, boundaries and layout JSON | Repository `src/plot_figure9_eight_sites_polar.py --seven-regions --tick-step 1.5 --out reproduced/figure6` | Seven-region PDF; retained-input test passed, public-only completeness not yet verified |
+| Figures 7, 8; Supplementary Figure 1 | C + S; numerical tile parts if required arrays are absent | `experiments/q1-figures-split-20261123/code/q1_figure7_combined_vv.py --mpu-only` / `--selected-mqv`; explicit `--mpu`, `--mqv`, `--geometry`, `--dem`, `--out`; [Q1 guide](Q1_Q2_REPRODUCTION.md) | Spatial PDFs; Linux input/receipt mapping required |
+| Archived Q2 v10 | C + S | `experiments/q2-dotplot-compact-20261127/v10/q2_track_organization_dotplot_v10.py` | Historical dot plot |
+| Current Figure 9 | Same frozen Q2 display CSV; latest script in this directory or the separate Q2 attachment | Heatmap command above | Four-panel PDF/PNG/SVG; 108 values and 12 missing cells |
+| Table 1; Supplementary Tables 1, 3 | Product specifications and archived configuration metadata | Authored tables; no numerical generator | Check cited definitions and configurations |
+| Table 2 | C + S + R, frozen archive inventories | Source inventory/contracts | Coverage counts; no standalone table generator verified |
+| Table 3 | C + S | Standard-library validator above | 22 rows, 66 means, 44 counts |
+| Table 4 | C + S: `q1-geometry-amplitude-20261120/remote/{17MPU,17MQV}/statistics/association_summary.csv` | Archived statistics; Q1 guide | Correlation source values; full pixel rerun needs original inputs |
+| Table 5 | C + S: `explore-q1-fusion-20261124/`, `q1-source-closeout-20261125/` | Frozen fusion scripts; Q1 guide | FIRST/MEAN/LOOKS comparisons; outside quickstart acceptance |
+| Tables 6, 7 | C + S + RTC retest / six-route ZIPs | Standard-library commands above | Byte-identical retained summaries |
+| Supplementary Table 2 | C + S: `warp-integrity-20261124-a/` | [Integrity guide](Q3_INTEGRITY_REPRODUCTION.md) | Retained comparison values; historical generator also edits TeX, not a standalone public command |
+
+The map/analysis plotting scripts additionally use SciPy, Rasterio, GeoPandas,
+PyArrow, PyMuPDF (`fitz`), Pillow, PyProj, Shapely, Pyogrio, Affine, Bottleneck and
+Zarr. Use each frozen environment for full experimental reruns. A tested single
+environment for every figure is not yet supplied; the quickstart pins cover
+only the five checks above. Local author-input redraws are not public-only tests.
+
+The frozen archive and later repository portability fixes are different code
+versions. Preserve both manifests; never replace historical execution hashes
+after changing paths, sources or dependencies.

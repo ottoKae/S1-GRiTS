@@ -3,3 +3,9 @@ include README.zh-CN.md
 recursive-include docs *.md
 include tools/release_check.py
 prune docs/_work
+prune manuscript_analysis_scripts
+prune manuscript_review
+prune Latex
+
+# Paper reproduction code is delivered through GitHub and Zenodo.
+prune manuscript_analysis_review1

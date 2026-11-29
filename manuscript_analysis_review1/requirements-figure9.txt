@@ -1,0 +1,4 @@
+# Reference Figure 9 renderer: Python 3.14.2, Arial installed.
+numpy==2.4.1
+pandas==3.0.0
+matplotlib==3.10.8

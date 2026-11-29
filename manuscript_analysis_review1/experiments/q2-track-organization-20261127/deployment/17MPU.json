@@ -1,0 +1,16 @@
+{
+  "tile": "17MPU",
+  "tracks": [
+    "A18",
+    "D40"
+  ],
+  "archive": "inputs/17MPU/archive",
+  "raw": "inputs/17MPU/raw",
+  "products": "inputs/17MPU/products",
+  "frame": "inputs/17MPU/frame",
+  "points": "inputs/17MPU/Q1_pilot_30_points.csv",
+  "pilot_points": [
+    "E1F0000"
+  ],
+  "out": "reproduced/q2_17MPU"
+}

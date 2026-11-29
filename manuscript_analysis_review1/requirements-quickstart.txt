@@ -1,0 +1,4 @@
+# Lightweight archive replay, not the historical production environment.
+numpy==2.5.1
+pandas==3.0.5
+matplotlib==3.11.1

@@ -1,0 +1,5 @@
+{
+  "role": "Historical Ecuador panel renderer; provenance reference, not a runtime dependency",
+  "source": "manuscript_analysis_scripts/c01_f5a_gridded_composites_mosaics_ECU.py",
+  "sha256": "6e6ad921177bef0ad3028bb5810eeda6a65b5c67e9ffb52b462eb0dc890da9e4"
+}

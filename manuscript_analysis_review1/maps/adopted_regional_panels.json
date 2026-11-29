@@ -1,0 +1,231 @@
+[
+  {
+    "panel": "b",
+    "region": "Nass River basin",
+    "lon": -129.07300466648928,
+    "lat": 55.9144545811715,
+    "bbox": [
+      -130.3810340566323,
+      54.62531011383448,
+      -127.76497527634623,
+      57.20359904850851
+    ],
+    "panel_bounds": [
+      -131.52281308996874,
+      54.5415082660079,
+      -126.62319624300983,
+      57.28740089633509
+    ],
+    "graticule": {
+      "longitude": [
+        -130.5,
+        -129.0,
+        -127.5
+      ],
+      "latitude": [
+        55.5,
+        57.0
+      ]
+    },
+    "period": "2025-07",
+    "orbit": "ASCENDING",
+    "source_image": "experiments/figure9-five-sites-20261126/inputs/nass/BC_Nass_panel.png"
+  },
+  {
+    "panel": "c",
+    "region": "New Britain",
+    "lon": 150.40295038787303,
+    "lat": -5.206780870344013,
+    "bbox": [
+      148.30796141047716,
+      -6.325192056724885,
+      152.49793936526888,
+      -4.088369683963141
+    ],
+    "panel_bounds": [
+      148.14036229228552,
+      -7.460032770410875,
+      152.66553848346055,
+      -2.953528970277152
+    ],
+    "graticule": {
+      "longitude": [
+        148.5,
+        150.0,
+        151.5
+      ],
+      "latitude": [
+        -6.0,
+        -4.5
+      ]
+    },
+    "period": "2026-02",
+    "orbit": "ASCENDING",
+    "source_image": "experiments/figure9-five-sites-20261126/inputs/panel_2026_02_ASCENDING_NewBritainPNG_5_95_2.0.png"
+  },
+  {
+    "panel": "d",
+    "region": "Terneysky District",
+    "lon": 137.4612086622756,
+    "lat": 46.488344544739896,
+    "bbox": [
+      135.77994349373282,
+      44.45020282308777,
+      139.14247383081837,
+      48.52648626639202
+    ],
+    "panel_bounds": [
+      134.36010569871993,
+      44.353228575318354,
+      140.56231162583126,
+      48.62346051416144
+    ],
+    "graticule": {
+      "longitude": [
+        135.0,
+        136.5,
+        138.0,
+        139.5
+      ],
+      "latitude": [
+        45.0,
+        46.5,
+        48.0
+      ]
+    },
+    "period": "2025-07",
+    "orbit": "DESCENDING",
+    "source_image": "experiments/figure9-seven-regions-20261126/inputs/terneysky/Terneysky_panel.png",
+    "boundary": "experiments/figure9-seven-regions-20261126/inputs/terneysky_boundary.geojson"
+  },
+  {
+    "panel": "e",
+    "region": "Henan",
+    "lon": 113.50028374803337,
+    "lat": 33.879505380070604,
+    "bbox": [
+      110.35384756896276,
+      31.38506175208237,
+      116.64671992710397,
+      36.373949008058844
+    ],
+    "panel_bounds": [
+      110.10213267463712,
+      31.05832047607959,
+      116.89843482142962,
+      36.70069028406162
+    ],
+    "graticule": {
+      "longitude": [
+        111.0,
+        112.5,
+        114.0,
+        115.5
+      ],
+      "latitude": [
+        31.5,
+        33.0,
+        34.5,
+        36.0
+      ]
+    },
+    "period": "2025-07",
+    "orbit": "ASCENDING",
+    "source_image": "experiments/figure9-seven-regions-20261126/inputs/henan_202507.png"
+  },
+  {
+    "panel": "f",
+    "region": "Greater Bay Area",
+    "lon": 113.38932287484604,
+    "lat": 22.926531628494235,
+    "bbox": [
+      111.35720087968319,
+      21.46156255093398,
+      115.4214448700089,
+      24.39150070605449
+    ],
+    "panel_bounds": [
+      111.19463112007016,
+      20.90520929121071,
+      115.58401462962193,
+      24.94785396577776
+    ],
+    "graticule": {
+      "longitude": [
+        112.5,
+        114.0
+      ],
+      "latitude": [
+        22.5,
+        24.0
+      ]
+    },
+    "period": "2026-01",
+    "orbit": "ASCENDING",
+    "source_image": "experiments/figure9-five-sites-20261126/inputs/panel_2026_01_ASCENDING_GBA_5_95_2.0.png"
+  },
+  {
+    "panel": "g",
+    "region": "Bavaria",
+    "lon": 11.408123190192274,
+    "lat": 48.917690193365196,
+    "bbox": [
+      8.97677975275191,
+      47.27138705540974,
+      13.839466627632637,
+      50.56399333132065
+    ],
+    "panel_bounds": [
+      8.702458508257436,
+      47.1396828043733,
+      14.113787872127112,
+      50.69569758235709
+    ],
+    "graticule": {
+      "longitude": [
+        9.0,
+        10.5,
+        12.0,
+        13.5
+      ],
+      "latitude": [
+        48.0,
+        49.5
+      ]
+    },
+    "period": "2026-03",
+    "orbit": "DESCENDING",
+    "source_image": "experiments/figure9-five-sites-20261126/inputs/panel_2026_03_DESCENDING_Bayern_2_98_1.5.png"
+  },
+  {
+    "panel": "h",
+    "region": "Sahel region",
+    "lon": -0.4115373946083366,
+    "lat": 14.026362343083406,
+    "bbox": [
+      -2.1053892100990397,
+      12.970379894456306,
+      1.2823144208823665,
+      15.082344791710506
+    ],
+    "panel_bounds": [
+      -2.240897355338296,
+      12.251546006414346,
+      1.4178225661216226,
+      15.801178679752466
+    ],
+    "graticule": {
+      "longitude": [
+        -1.5,
+        0.0
+      ],
+      "latitude": [
+        13.5,
+        15.0
+      ]
+    },
+    "period": "2025-08",
+    "orbit": "ASCENDING",
+    "source_image": "experiments/figure9-five-sites-20261126/inputs/panel_2025_08_ASCENDING_BurkinaFaso_Sahel_5_95_2.0.png"
+  }
+]

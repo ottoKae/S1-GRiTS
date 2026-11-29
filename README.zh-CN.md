@@ -31,85 +31,17 @@
 
 文档分工：`docs/` 保存随仓库发布的使用说明、接口与维护指南；`docs/_work/` 保存本地实施计划、执行记录和阶段验收报告，整个目录不进入 Git 和源码发行包。公开说明必须独立可用，不链接本地过程材料。可复用测试仍放 `tests/`；证明实际处理过程的批次证据仍须随数据交付，不能只保存在本地过程目录。
 
-## 供论文审稿人查阅：论文与代码对应关系
+## 复现论文
 
-> 本仓库是下述论文的开源实现。审稿人可据此确认论文关键方法的代码实现，并复现论文中的图表。
+从[英文复现指南](manuscript_analysis_review1/docs/PAPER_REPRODUCTION.md)开始：下载四个公开附件，
+安装轻量 Python 环境，即可使用当前绘图入口重绘最终 Figure 9，或核验 Tables 3、6、7。
+指南逐项列出当前论文图表对应的数据、命令与预期输出。
 
-**论文：** *Sentinel-1 Gridded Time Series (S1-GRiTS): Geometry-traceable SAR Data Cubes for decadal vegetation monitoring in cloud-prone regions* — Rao 等，2026（审稿中）。
+[代码与实验记录](https://doi.org/10.5281/zenodo.24622165) |
+[全部公开数据](manuscript_analysis_review1/DATA_RELEASES.md) |
+[研究代码](manuscript_analysis_review1/README.md)
 
-**软件：** `s1grits` — [GitHub](https://github.com/ottoKae/S1-GRiTS) · [PyPI](https://pypi.org/project/s1grits/)（`pip install s1grits`）。
-
-**验证区域：** 厄瓜多尔大陆，MGRS 瓦片 **17MPU**，2017—2025 年。
-
-### 关键技术与实现位置
-
-| 论文技术 | 代码实现 | 执行入口 |
-|---|---|---|
-| 按 `(mgrs_tile_id, acq_group_id_within_mgrs_tile, pass_id)`、`track_token` 进行 burst 优先的确定性成像分组 | `asf_tiles.py`、`dist_enum.py` | `s1grits process_scenes` |
-| 首个有效像素镶嵌（来源控制，而非辐射融合） | `asf_output_writing.py` 的 `_mosaic_align()` | scenes 工作流及其 static 后处理阶段 |
-| 升降轨分离，每个成像组对应一个 Zarr | `workflow_scenes.py`、`merge_acq_group_zarrs()` | `s1grits process_scenes` |
-| 云原生 S3 流式读取、零落盘、内存虚拟文件转 float32 | `asf_io.py`、`rtc_s1_io.py` | `s1grits process_scenes` 及其 static 后处理阶段 |
-| 自适应时间分批与内存受控并行 | `memory_manager.py` | YAML 的 `parallel`、`memory` 配置 |
-| 月度中值合成及瓦片裁剪前 TV-Bregman 去斑 | `asf_io.py`、`asf_array_processing.py` | `process_scenes` 的 `processing.monthly` |
-| 可增量追加的 Zarr、STAC 1.1.0 与 Parquet 目录 | `stac_builder.py`、`catalog_sync.py` | `s1grits catalog inspect` |
-| 静态成像几何图层：LIA、入射角、叠掩/阴影、视数、ANF β0/σ0 | `workflow_static.py` | scenes YAML 或 `s1grits static ensure` |
-| 升降轨后向散射差异及其与 LIA/ANF 的关系 | `manuscript_analysis_scripts/c05_*` | 对应论文脚本 |
-
-### 动态数据与 static 的同目录存储及配对规则
-
-动态后向散射立方体与静态成像几何图层属于同一逻辑数据立方体，共用一个 `output.base_dir` 和根目录下的 `catalog.parquet`。二者在每个 MGRS 瓦片目录中平级存储，既不分成两个独立数据档案，也不相互嵌套：
-
-```text
-{base_dir}/
-  catalog.parquet
-  17MNV/
-    smonthly_ASCENDING/
-      zarr/s1grits_smonthly_17MNV_ASCENDING_TK18.zarr
-    static_ASCENDING/
-      zarr/s1grits_static_17MNV_ASCENDING_TK18_Nxx.zarr
-```
-
-static 只有两个生产入口：在 `workflow_scenes` YAML 中启用后处理阶段，或对已有动态产品运行 `s1grits static ensure`。系统不支持独立 static YAML，以防静态数据选择错误的网格或成像几何。
-
-RTC-STATIC 永远采用**原始值对齐**策略。六个源变量不进行去斑、空间滤波、归一化、时间合成，也不生成派生特征；只进行落到权威动态像素网格所必需的几何镶嵌与重投影。无论动态 scenes 是否使用空间滤波，此原则都不改变。
-
-动态 `smonthly` 与 `static` 仅在共享轨道级键 `geometry_group_id = tile_id + flight_direction + track` 时配对。burst 数量只作为溯源信息，不属于连接键；多轨瓦片的每种成像几何分别对应一个 static 产品，禁止跨轨道混用。
-
-生产时，static 必须以配对的 `scenes` 或 `smonthly` Zarr 为网格权威，继承其 CRS、仿射变换、形状、`x`/`y` 坐标和规范 `grid_id`。六个 static 变量只保存一次，为二维 `(y, x)`；动态后向散射为三维 `(time, y, x)`。`CubeResolver` 从同一个目录按瓦片、方向和轨道选择产品，并保持 static 为二维数组；只有具体空间窗口或模型批次提出请求时才进行惰性时间广播，不在数据档案中沿完整时间轴重复保存 static。
-
-### 复现论文图表
-
-`manuscript_analysis_scripts/` 保存论文使用的脚本：
-
-| 脚本 | 对应结果 |
-|---|---|
-| `c01_f5a_gridded_composites_mosaics_ECU.py`、`c01_f5a_gridded_composites_17MPU.py` | 图 5a：厄瓜多尔镶嵌与 17MPU 合成影像 |
-| `c04_f08_gridded_composites_mosaics_DEU.py` | 图 8：多区域扩展性 |
-| `c05_f07_evaluation_cross_orbit_offsets_LIA_ANF.py` | 图 7：跨轨偏差空间分布与 LIA/ANF 热力图 |
-| `c05_t03_evaluation_orbit_paris_offsets.py` | 表 3：升降轨与同轨偏差统计 |
-
-**已发布数据（Zenodo，无需登录）：**
-
-- 厄瓜多尔 2026 年 1 月降轨月度合成与镶嵌：[10.5281/zenodo.20607389](https://doi.org/10.5281/zenodo.20607389)
-- 17MPU 升轨 2017—2025 年格网时序：[10.5281/zenodo.20589543](https://doi.org/10.5281/zenodo.20589543)
-- 17MPU 降轨 2017—2025 年格网时序：[10.5281/zenodo.20607919](https://doi.org/10.5281/zenodo.20607919)
-- 多区域扩展性合成产品：[10.5281/zenodo.20604391](https://doi.org/10.5281/zenodo.20604391)
-- 像素级轨道配对统计与静态几何数据：[10.5281/zenodo.20607604](https://doi.org/10.5281/zenodo.20607604)
-
-### 用三条命令复现主要结果
-
-```bash
-# 1. 生成论文研究瓦片的成像几何一致格网时序
-s1grits process_scenes --config config/s1grits_scenes.yaml
-
-# 2. 生成用于偏差分析的 static 成像几何图层
-s1grits static ensure --output-dir ./output --product-label smonthly_ASCENDING
-
-# 3. 计算跨轨偏差
-python manuscript_analysis_scripts/c01_f5a_gridded_composites_17MPU.py
-```
-
----
+快速体验使用归档测量结果。完整影像处理和地图重绘所需的额外输入及环境，见复现指南。
 
 ## 功能特点
 
