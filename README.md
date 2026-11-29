@@ -10,7 +10,7 @@ S1-GRiTS reads public OPERA RTC-S1 data from ASF, keeps orbit tracks and process
 
 *S1-GRiTS workflow, Figure 1 of the companion manuscript.*
 
-> This documentation describes the **V4.0.0 development candidate**. See [installation](docs/installation.md) for the published package and [migration](docs/migration_v4.md) for upgrading from V3.
+> This documentation describes the **V4.0.0**. See [installation](docs/installation.md) for the published package and [migration](docs/migration_v4.md) for upgrading from V3.
 
 ## Core features
 
@@ -35,7 +35,7 @@ Use a synthetic 4-date, 4×5-pixel Cube to try monthly compositing and inspect t
 In a **Python 3.12** environment:
 
 ```sh
-git clone --branch feature/data-cube-extensions --single-branch https://github.com/ottoKae/S1-GRiTS.git
+git clone --branch v4.0.0 --single-branch https://github.com/ottoKae/S1-GRiTS.git
 cd S1-GRiTS
 python -m pip install -e .
 ```

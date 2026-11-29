@@ -104,4 +104,4 @@ jobs:
       - name: Run network-free test suite (with coverage report)
         run: |
           python -c "from pathlib import Path; Path('.test-tmp').mkdir(exist_ok=True)"
-          python -m pytest tests/ -q --tb=short -p no:cacheprovider --basetemp .test-tmp/ci --cov=s1grits --cov-report=term-missing:skip-covered
+          python -m pytest tests/ -q -ra --tb=short -p no:cacheprovider --basetemp .test-tmp/ci --cov=s1grits --cov-report=term-missing:skip-covered

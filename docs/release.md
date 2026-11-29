@@ -5,10 +5,9 @@ GitHub Release and bundled existing Chinese Web interface. A release is immutabl
 reuse an existing PyPI version or move a published tag.
 
 <a id="v4-scope"></a>
-## V4.0.0 candidate scope / 候选发布范围
+## V4.0.0 scope / 发布范围
 
-V4.0.0 is the target, not the currently published version or a completed release
-gate. The local package version is prepared as 4.0.0. The [changelog](../CHANGELOG.md),
+The [changelog](../CHANGELOG.md),
 [migration guide](migration_v4.md) and [entry/support matrix](entry_points.md)
 describe the deliverable behavior.
 
@@ -48,7 +47,7 @@ source when skills or the package version change; see the [skill export guide](.
 
 The retired Streamlit/English prototype is not a second product: it is absent
 from `src/`, package-data rules and the wheel. The bilingual console remains on
-`feature/web-console-v4`; it is not part of this candidate's Web assets.
+`feature/web-console-v4`; it is not part of V4.0.0's Web assets.
 
 ## 2. Version and tag contract
 

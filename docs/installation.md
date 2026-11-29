@@ -5,9 +5,8 @@
 Install S1-GRiTS, create a configuration, and validate it before a first run.
 For an existing Cube, start with the [small local tutorial](getting_started_existing_cube_ZH.md).
 
-This checkout describes the V4 development candidate. A PyPI installation or a
-clone of `main` does not install unpublished changes; use the reviewed candidate
-checkout or wheel when testing V4. See [migration and compatibility](migration_v4.md).
+This guide covers V4.0.0. See [migration and compatibility](migration_v4.md)
+when upgrading an existing V3 environment.
 
 ### Prerequisites
 
@@ -32,17 +31,17 @@ conda activate s1grits
 conda install -c conda-forge rasterio geopandas rioxarray pyproj shapely
 
 # 3. Install s1grits from PyPI, including the optional web interface
-pip install "s1grits[web]"
+pip install "s1grits[web]==4.0.0"
 ```
 
-The base-only form (`pip install s1grits`) remains valid for headless CLI and
+The base-only form (`pip install s1grits==4.0.0`) remains valid for headless CLI and
 Python API users. Use the `web` extra when `s1grits serve` is required.
 
 #### Option B: Install from source (developers)
 
 ```bash
 # Clone repository
-git clone --branch feature/data-cube-extensions --single-branch https://github.com/ottoKae/S1-GRiTS.git
+git clone --branch v4.0.0 --single-branch https://github.com/ottoKae/S1-GRiTS.git
 cd S1-GRiTS
 
 # Create conda environment
@@ -84,12 +83,12 @@ jupyter lab
 #### Existing Chinese web interface
 
 ```bash
-pip install "s1grits[web]"
+pip install "s1grits[web]==4.0.0"
 mkdir s1grits-output
 s1grits serve --root s1grits-output --port 5556  # see docs/webapp.md
 ```
 
-This candidate retains the existing Chinese Web interface. The bilingual console
+V4.0.0 retains the existing Chinese Web interface. The bilingual console
 and new tool forms are deferred to `feature/web-console-v4`; use CLI/Python for
 the new V4 tools. See the [retained Web guide](webapp.md).
 

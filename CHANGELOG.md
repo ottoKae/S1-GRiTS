@@ -5,11 +5,9 @@ versions follow the tags on this repository. Entries before this file was
 introduced are summarised from the merged pull requests; see `git log` for
 the full history.
 
-## Unreleased
+## 4.0.0 — 2026-11-30
 
-Target: **V4.0.0**. This section describes the development candidate, not a
-published package. The local package version is prepared as 4.0.0; publication
-still requires the release gates. See the [migration guide](docs/migration_v4.md) and
+See the [migration guide](docs/migration_v4.md) and
 [release scope](docs/release.md#v4-scope).
 
 ### Data Cube tools and access

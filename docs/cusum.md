@@ -8,7 +8,7 @@ The [distribution decision](local_backends.md#cusum-distribution-decision) cover
 
 ## Separate analysis environment
 
-Use Python 3.12 and the matching S1-GRiTS candidate checkout; the released V3.0.0
+Use Python 3.12 and S1-GRiTS V4.0.0; the released V3.0.0
 package does not provide this adapter. From the checkout root, create a separate
 environment and activate it before installing:
 
@@ -27,7 +27,7 @@ python -c "import importlib.metadata as m; from nrt.monitor.cusum import CuSum; 
 python -m s1grits analyze_cusum --help
 ```
 
-The Resolver command requires Git and matches this development candidate's pinned
+The Resolver command requires Git and matches this release's pinned
 access backend. Install nrt directly from its own distribution; S1-GRiTS does not
 redistribute it. Do not install this version combination into a production environment.
 The tested runtime is Windows x64 / Python 3.12. Other platforms have not been verified here.

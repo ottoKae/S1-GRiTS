@@ -1,10 +1,10 @@
 # Entry points and support / 使用入口与支持范围
 
-This page describes the development candidate, not an already published V4.0.0.
+This page describes the V4.0.0 interfaces.
 Check `python -m s1grits --version`, `s1grits.__file__` and the relevant command's
 `--help` in your environment. All entries use the same computational implementation.
 
-本文对应开发候选，不能据此认定 PyPI 已发布 V4.0.0。先核对版本、实际导入位置和命令
+本文对应 V4.0.0。先核对版本、实际导入位置和命令
 帮助。CLI／Python 执行计算；Agent 根据通用 skill 选择输入、调用已有命令并检查结果。
 本次保留既有中文 Web；双语控制台、新工具接入和 Web 修复保存在 `feature/web-console-v4`，
 后续审阅后再合并发布。**YAML 保存生产配置，skill 是操作说明，两者不是替代关系。**
