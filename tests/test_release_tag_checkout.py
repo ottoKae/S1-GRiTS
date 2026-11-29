@@ -14,7 +14,7 @@ def test_release_fetch_restores_annotated_tag(tmp_path):
     origin.mkdir()
     git(origin, 'init')
     git(origin, 'config', 'user.name', 'Release test')
-    git(origin, 'config', 'user.email', 'release@users.noreply.github.com')
+    git(origin, 'config', 'user.email', 'release-test.invalid')
     git(origin, 'commit', '--allow-empty', '-m', 'fixture')
     git(origin, 'tag', '-a', 'v4.0.0', '-m', 'fixture release')
     original_tag = git(origin, 'rev-parse', 'refs/tags/v4.0.0')
