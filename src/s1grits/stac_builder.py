@@ -220,6 +220,18 @@ def _resolve_bands(record: dict, output_root: str, polarization: str) -> list[st
     return _band_values(polarization)
 
 
+def _catalog_monthly_method(record: dict) -> str | None:
+    """Historical records without a reducer declaration remain unknown."""
+    from s1grits.config_schema import monthly_method_name
+    variant = record.get("processing_variant_json")
+    if isinstance(variant, str):
+        variant = json.loads(variant)
+    if not isinstance(variant, dict):
+        return None
+    method = variant.get("processing.monthly.composite_method") or variant.get("processing.composite_method")
+    return monthly_method_name(method) if method else None
+
+
 def build_stac_item_dict(
     record: dict,
     output_root: str,
@@ -298,6 +310,9 @@ def build_stac_item_dict(
         if dt_val is not None:
             ts = pd.Timestamp(dt_val)
             item_id = f"{mgrs_tile_id}{flight_suffix}_{ts.strftime('%Y%m%dT%H%M%S')}"
+            if (any(token in str(record.get('product_label', '')) for token in ('_average_', '_bursts_center_', '_nlooks_weighted_', '_derived_'))
+                    or (pd.notna(record.get('registration_path')) and record.get('registration_path'))) and _explicit_id:
+                item_id = _explicit_id
             datetime_str = ts.strftime("%Y-%m-%dT%H:%M:%SZ")
         else:
             item_id = f"{mgrs_tile_id}{flight_suffix}_{month}"
@@ -358,10 +373,11 @@ def build_stac_item_dict(
         """
         if not path_from_record:
             return None
-        _p = str(path_from_record).replace("\\", "/").lstrip("/")
+        _p = str(path_from_record).replace("\\", "/")
         if _p.startswith("./"):
             _p = _p[2:]
-        if mgrs_tile_id and not (_p == mgrs_tile_id or _p.startswith(mgrs_tile_id + "/")):
+        if (not os.path.isabs(_p) and not os.path.exists(os.path.join(output_root, _p))
+                and mgrs_tile_id and not (_p == mgrs_tile_id or _p.startswith(mgrs_tile_id + "/"))):
             _p = f"{mgrs_tile_id}/{_p}"
         _asset_abs = os.path.join(output_root, _p)
         return os.path.relpath(_asset_abs, _href_base).replace("\\", "/")
@@ -401,7 +417,7 @@ def build_stac_item_dict(
             "sat:relative_orbit": record.get("track"),
             "sat:absolute_orbit": record.get("pass_id"),
             "s1:processing_level": record.get("processing_level", "hARDCp"),
-            "s1:monthly_composite": "median" if output_type in ("monthly", "smonthly") else None,
+            "s1:monthly_composite": _catalog_monthly_method(record) if output_type in ("monthly", "smonthly") else None,
             "s1:despeckle": record.get("processing_level") != "ARDC",
             # Track-level join key: static geometry layers are auxiliary
             # variables of the scenes/smonthly cube sharing this geometry group.
@@ -501,12 +517,13 @@ def build_stac_item_dict(
 
     cog_href = _rel_to_item(record.get("cog_path"))
     if cog_href:
+        cog_bands = [b for b in bands if b not in ('n_contributors', 'n_candidates', 'source_index', 'weight_sum')]
         item["assets"]["cog"] = {
             "href": cog_href,
             "type": "image/tiff; application=geotiff; profile=cloud-optimized",
             "roles": ["data"],
-            "title": f"{asset_title_prefix} COG ({', '.join(bands)})",
-            "eo:bands": [{"name": _b} for _b in bands],
+            "title": f"{asset_title_prefix} COG ({', '.join(cog_bands)})",
+            "eo:bands": [{"name": _b} for _b in cog_bands],
         }
 
     zarr_path_rec = record.get("zarr_path") or record.get("vv_path")
@@ -522,6 +539,13 @@ def build_stac_item_dict(
             "title": "Full Time Series Zarr Store",
             "eo:bands": [{"name": _b} for _b in bands],
         }
+        if record.get('zarr_group'):
+            item['assets']['zarr']['s1grits:zarr_group'] = record['zarr_group']
+
+    if record.get('view_path'):
+        item['assets']['view'] = {'href': _rel_to_item(record['view_path']),
+            'type': 'application/json', 'roles': ['metadata'], 'title': 'Virtual product definition'}
+        item['properties']['s1grits:representation'] = 'virtual'
 
     preview_href = _rel_to_item(record.get("preview_path"))
     if preview_href:

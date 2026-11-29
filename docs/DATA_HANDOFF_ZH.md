@@ -16,10 +16,10 @@
 ## 每批数据随附的最小材料
 
 ```text
-original_dataset/                    # 原数据，P2 不写入
+original_dataset/                    # 原数据，只读导出不写入
   catalog.parquet
   <tile>/<product>/...zarr/
-metadata_companion/                  # P2 的独立导出目录
+metadata_companion/                  # 元数据的独立导出目录
   DATASET_README.md
   provenance/
     current.json
@@ -35,9 +35,9 @@ metadata_companion/                  # P2 的独立导出目录
       FILES.sha256
 ```
 
-这是当前 P2 的实际目录结构；metadata_companion 是 metadata_only，不含影像。真正完整交付需同时包含 original_dataset 及配套目录，并保留读取时明确的数据根映射。已有 sidecar 或 receipt 复用、建立索引，不生成第二套事实。材料只在源数据稳定后发布；重复运行须传当前 metadata release 作为预期基准，不静默覆盖其他任务的新说明。
+这是只读元数据导出的目录结构；metadata_companion 是 metadata_only，不含影像。真正完整交付需同时包含 original_dataset 及配套目录，并保留读取时明确的数据根映射。已有 sidecar 或 receipt 复用、建立索引，不生成第二套事实。材料只在源数据稳定后发布；重复运行须传当前 metadata release 作为预期基准，不静默覆盖其他任务的新说明。
 
-后续续写或替换需按 P3 记录新数据代次，P4 读取端显式重载；旧 release 保留，不能把切换说明版本当成恢复已被覆盖的旧像元。历史补录应注明补录日期，区分当时生成的证据与本次观察；本次 observer 版本不冒充历史生产版本。
+后续续写或替换需由生产工作流记录新数据代次，Resolver 读取端显式重载；旧 release 保留，不能把切换说明版本当成恢复已被覆盖的旧像元。历史补录应注明补录日期，区分当时生成的证据与本次观察；本次 observer 版本不冒充历史生产版本。
 
 ### 变量说明、来源表与实际生产记录需要回答的问题
 
@@ -67,11 +67,10 @@ S2：分别记录源资产的 scale/offset、Zarr 保存值和读取端是否又
 
 不需要交付私人 SSH skill、聊天记录、代理配置、完整工作目录或未经筛选的日志。固定原始配置若必须脱敏，应另做副本；不要修改已有生产任务的恢复绑定。
 
-## 仓库完善顺序
+## 可用入口与支持范围
 
-当前已提供本文、[智能体入口](../agents/skills/s1-data-handoff/SKILL.md) 和 [只读 build/verify 使用说明](PROVENANCE_READONLY_ZH.md)。按以下边界继续：
+数据交接可使用[智能体入口](../agents/skills/s1-data-handoff/SKILL.md)，也可直接按以下指南执行：
 
-1. **P1/P2 当前入口**：固定类型的三张关联表；对显式所选 store 只读盘点，在独立目录发布与核验元数据。未知保持未知，不读取影像块，也不自动合并旧范围或生成完整 ZIP。
+1. **[只读元数据导出与核验](PROVENANCE_READONLY_ZH.md)**：固定类型的三张关联表；对显式所选 store 只读盘点，在独立目录发布与核验元数据。未知保持未知，不读取影像块，也不自动合并旧范围或生成完整 ZIP。
 2. **生产记录**：按 [S1 串行月度工作流](PROVENANCE_WORKFLOW_ZH.md)记录追加／替换代次和恢复。其他模式不能自动视为已覆盖，也不能由最后一次 run_summary 代表全库。
 3. **读取保护**：配套使用支持发布语义 v2 的 GRiTS-Resolver，按显式元数据根和根映射读取。低层惰性读取、独立日合成和并发生产读取不在该验收范围。
-4. **历史覆盖与交付**：在独立 metadata_only 目录扩大覆盖，登记范围、失败项与局限。真实数据、清单及运行证据留在 Git 外；公开测试不能替代每批数据的执行证据。通用 ZIP／完整影像复制尚未提供。

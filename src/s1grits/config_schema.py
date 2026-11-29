@@ -105,6 +105,7 @@ KNOWN_KEYS: dict = {
         "tile_clip": None,
         "target_resolution": None,
         "resampling_method": None,
+        "intra_pass_mosaic": {"method": None, "looks_directory": None},
         "zarr_chunks": {"y": None, "x": None},
         "cog_block_size": None,
         "despeckle": None,  # method + free-form kwargs
@@ -180,6 +181,17 @@ def _walk(cfg: dict, schema: dict, prefix: str, problems: list[str]) -> None:
         sub = schema[key]
         if isinstance(sub, dict) and isinstance(val, dict):
             _walk(val, sub, f"{path}.", problems)
+
+
+def monthly_method_name(method: str | None) -> str:
+    """Validate a monthly reducer and return its metadata name."""
+    name = str(method or "median").lower()
+    names = {"median": "median", "nanmedian": "median", "mean": "mean",
+             "nanmean": "mean", "min": "min", "nanmin": "min",
+             "trimmed_mean": "trimmed_mean"}
+    if name not in names:
+        raise ValueError(f"Unknown monthly composite method: {method!r}; choose {', '.join(names)}")
+    return names[name]
 
 
 def find_unknown_config_keys(config: dict) -> list[str]:

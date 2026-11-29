@@ -64,6 +64,13 @@ def _init_zarr_2band(
                 _incompat = (
                     f"grid mismatch: existing=({z_h},{z_w}) new=({H},{W})"
                 )
+            elif pyproj.CRS.from_user_input(g_check.attrs['crs']) != pyproj.CRS.from_user_input(target_crs):
+                _incompat = 'grid mismatch: CRS differs'
+            elif not np.allclose(g_check.attrs['transform'][:6], list(transform)[:6], rtol=0, atol=1e-7):
+                _incompat = 'grid mismatch: transform differs'
+            elif (not np.allclose(g_check['x'][:], x_coords, rtol=0, atol=1e-7)
+                  or not np.allclose(g_check['y'][:], y_coords, rtol=0, atol=1e-7)):
+                _incompat = 'grid mismatch: pixel coordinates differ'
             else:
                 # Validate that all expected band datasets exist
                 _missing = [b for b in band_names if b not in g_check]
@@ -136,6 +143,10 @@ def _init_zarr_2band(
         # unwritten blocks read back as 0 by the same mechanism.
         if var == N_OBS_BAND:
             _dtype, _fill = 'uint8', 0
+        elif var in ('n_contributors', 'n_candidates', 'source_index'):
+            _dtype, _fill = 'uint32', 0
+        elif var == 'weight_sum':
+            _dtype, _fill = 'float64', np.nan
         else:
             _dtype, _fill = 'float32', np.nan
         _a = create_zarr_array(g, var, shape=(0, _h, _w), chunks=(1, chunk_y, chunk_x), dtype=_dtype, fill_value=_fill, overwrite=True, dimension_names=['time', 'y', 'x'])

@@ -6,28 +6,42 @@ S1-GRiTS 生产格网只允许 `30 m` 和 `10 m` 两种目标分辨率：
 
 | 目标分辨率 | `auto` 实际算法 | 用途 |
 |---|---|---|
-| 30 m | `nearest` | 默认生产规格，保持历史产品兼容 |
+| 30 m | `nearest` | 默认生产规格，精确坐标变换＋最近邻 |
 | 10 m | `bilinear` | 面向 10 米分析栅格的连续场优化插值 |
 
 10 米产品是空间采样和格网对齐结果，并不提高 Sentinel-1 原始观测的
 物理分辨能力。相同区域的 10 米格网像元数约为 30 米格网的 9 倍，存储、
 网络和计算预算也应据此规划。
 
-## 2. GeoTessera 参考与本项目实现
+### 30 米格网映射精度
 
-参考实现位于 `third_party/geotessera`。GeoTessera 对连续特征通道使用
-Rasterio/GDAL `reproject(..., Resampling.bilinear)`，其金字塔降采样另用
-`average`。S1-GRiTS 采用相同的连续场重投影原则，但没有复制或依赖
-GeoTessera 代码；实现集中在 `src/s1grits/resampling.py` 和现有镶嵌器中。
+- 同 CRS、同像元大小且格点对齐时，直接复制、拼接和裁剪。
+- 格点偏移或 CRS 不同时，在线性功率域进行最近邻重采样，并显式设置
+  `tolerance=0.0`，关闭坐标变换近似；需要 dB 时，在空间映射之后转换。
+- 此规则覆盖一次性预对齐、scenes/monthly 分块、整幅回退和静态/辅助波段映射。
+  所有最近邻调用共享该精度设置；10 米 `auto` 的双线性选择及其原有容差不变。
+- 精确坐标变换决定去哪里取值，最近邻决定怎样取值。关闭坐标近似可消除
+  不同 warp 窗口导致的源像元选值差异，不代表没有空间重采样或提高了原始物理分辨率。
+- 需要 Rasterio >= 1.4.4；旧版不支持该容差参数。升级不会重算既有产品。
+  需要统一映射语义时，应在独立输出目录重新生成受影响的跨格网产品。
+  这属于精度与可复现性修正，不是运行速度优化；精确变换可能增加计算开销。
 
-S1-GRiTS 的雷达约束更严格：
+验证使用独立的 pyproj 像元中心反算，覆盖五个数值入口，以及实际 scenes/monthly
+Zarr 写出。回归数据由测试生成，不随 Python 包分发论文手稿或研究影像。
+参见 [GDAL 坐标近似说明](https://gdal.org/en/stable/programs/gdalwarp.html#approximate-transformation)
+和 [Rasterio 1.4.4 更新记录](https://github.com/rasterio/rasterio/blob/1.4.4/CHANGES.txt)。
+
+## 2. 空间映射与雷达数值约束
+
+空间映射实现在 `src/s1grits/resampling.py` 和镶嵌器中，遵循以下约束：
 
 1. VV/VH RTC 数组先在**线性功率域**执行插值，再转换为 dB；不得直接对
    dB 值做双线性插值。
 2. 采用 GDAL 的 `src_nodata`、`dst_nodata` 和初始化掩膜语义，避免无效值
    参与权重计算或污染有效边界。
-3. 多 Burst 重叠区域保持既有的“首个有效像元优先”策略；双线性只改变
-   单个源到目标格网的重投影，不混合不同 Burst 的辐射值。
+3. 多 Burst 重叠区域默认使用“首个有效像元优先”策略；双线性只改变
+   单个源到目标格网的重投影。可选的 [average](intra_pass_average.md)、
+   [center](intra_pass_center.md) 和 [nlooks](intra_pass_looks.md) 策略另行决定重叠区取值。
 4. 跨 CRS、跨 UTM 带或非整数像元偏移的源先一次性预对齐，再按 Zarr
    block 做切片读取，避免每个 block 重复调用 GDAL。
 5. 分类静态层 `ls_map` 无条件使用最近邻。其余连续静态层在 10 米规格下
@@ -48,7 +62,7 @@ processing:
 示例：
 
 ```powershell
-conda run -n py312_s1grits_v3 s1grits process_scenes --config config/my_10m.yaml
+python -m s1grits process_scenes --config config/my_10m.yaml
 ```
 
 30 米与 10 米产品不能追加到同一个既有 Zarr store，因为 CRS/仿射变换、
@@ -93,11 +107,3 @@ Scenes、smonthly 和 static Zarr 根属性写入：
 6. `ls_map` 输出只包含合法类别/NoData，不出现双线性产生的小数类别。
 7. 10 米小样与 30 米基线做统计对照：均值、分位数和有效覆盖率差异需被
    记录；不得将视觉更平滑解释为新增空间信息。
-
-## 7. 建议首轮真实数据实验
-
-选择一个包含 Burst 接缝、NoData 边界和跨 UTM/MGRS 边缘的小时间窗，分别
-生产 `30m-auto`、`10m-auto` 和 `10m-nearest` 三组独立输出。比较运行时间、
-峰值内存、Zarr 大小、有效像元比例、VV/VH 线性功率统计、dB 分位数、接缝
-剖面和 `ls_map` 类别集合。通过数值门禁后，再扩大到一个完整 MGRS 瓦片和
-连续 12 个月；全国批处理前必须据 9 倍像元量重新核定容量和并发数。

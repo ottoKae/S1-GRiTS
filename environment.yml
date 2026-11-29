@@ -10,9 +10,10 @@ dependencies:
   - pip
 
   # Geospatial core (conda-forge binaries; do not use pip for these)
-  - rasterio
+  - rasterio>=1.4.4
   - geopandas
-  - rioxarray
+  - rioxarray>=0.16
+  - pyogrio>=0.7
   - pyproj
   - shapely
   # GDAL Python bindings (osgeo). rasterio bundles libgdal but NOT the `osgeo`
@@ -50,6 +51,7 @@ dependencies:
 
   # Image processing
   - scikit-image
+  - pywavelets>=1.8.0
   - pillow
   - matplotlib
 
