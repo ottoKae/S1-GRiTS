@@ -2,7 +2,7 @@
 
 这条路线使用本地 Cube 生成独立的月度产品和 Ratio／RVI，不需要下载 burst、配置 GEE 或使用 Agent。计算调用现有 `derive_cube`；原 Cube 保持只读。
 
-本文对应包含 `tools/create_demo_cube.py` 的开发候选源码，不代表 PyPI 的 V3.0.0 已提供这些命令。先按[安装说明](installation.md)准备 Python 3.12 环境，在本候选源码根目录安装并确认实际导入位置：
+本文使用 V4.0.0 源码中的 `tools/create_demo_cube.py`。按[安装说明](installation.md)获取 v4.0.0 源码并准备 Python 3.12 环境，在源码根目录安装并确认实际导入位置：
 
 Windows／Conda 安装需先激活所创建的环境，使 PROJ／GDAL 能找到对应的数据目录。如果出现 `Valid PROJ data directory not found`，先检查环境激活和解释器路径，再运行教程。
 
@@ -12,7 +12,7 @@ python -c "import s1grits; print(s1grits.__version__); print(s1grits.__file__)"
 python -m s1grits derive_cube --help
 ```
 
-如果命令不存在，先核对版本与解释器。不要仅凭版本号假定本地未发布功能已经可用。下面的命令从同一源码根目录执行，PowerShell 和常用 Unix shell 均可使用。`demo-run` 是示例工作目录，可统一替换成自己选定的位置。
+如果命令不存在，先核对版本与解释器。下面的命令从同一源码根目录执行，PowerShell 和常用 Unix shell 均可使用。`demo-run` 是示例工作目录，可统一替换成自己选定的位置。
 
 ## 1. 准备独立小样本
 

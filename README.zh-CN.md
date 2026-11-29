@@ -10,7 +10,7 @@ S1-GRiTS 读取 ASF 公开提供的 OPERA RTC-S1 数据，区分轨道与处理�
 
 *S1-GRiTS 工作流程，见配套论文 Figure 1。*
 
-> 当前文档对应 **V4.0.0 开发候选**。安装已发布版本见[安装指南](docs/installation.md)，从 V3 升级见[迁移说明](docs/migration_v4.md)。
+> 当前文档对应 **V4.0.0**。安装已发布版本见[安装指南](docs/installation.md)，从 V3 升级见[迁移说明](docs/migration_v4.md)。
 
 ## 核心特性
 
@@ -35,7 +35,7 @@ S1-GRiTS 读取 ASF 公开提供的 OPERA RTC-S1 数据，区分轨道与处理�
 在 **Python 3.12** 环境中执行：
 
 ```sh
-git clone --branch feature/data-cube-extensions --single-branch https://github.com/ottoKae/S1-GRiTS.git
+git clone --branch v4.0.0 --single-branch https://github.com/ottoKae/S1-GRiTS.git
 cd S1-GRiTS
 python -m pip install -e .
 ```

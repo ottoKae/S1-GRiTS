@@ -4,7 +4,7 @@
 
 Use `s1grits <command> --help` for the parameters supported by your installation. The same commands are available as `python -m s1grits <command>`.
 
-For a local synthetic Cube walkthrough, see the [existing-Cube quickstart (中文)](getting_started_existing_cube_ZH.md). It uses the development candidate's existing CLI without downloads or cloud services.
+For a local synthetic Cube walkthrough, see the [existing-Cube quickstart (中文)](getting_started_existing_cube_ZH.md). It uses the V4.0.0 CLI without downloads or cloud services.
 
 ### Command Overview
 

@@ -1,7 +1,7 @@
 # YAML、命令和 Agent skills 如何配合
 
 S1-GRiTS 的计算由同一套 CLI／Python 实现执行。Agent 负责理解任务、选择产品、填写已有参数并检查结果；skill 不实现另一套算法。
-本文对应包含视图、多轨月产品和本地分析工具的开发候选。最终发布目标为 V4.0.0，但当前环境的版本及命令应实际检查，不能把目标版本当成已发布版本。CLI／Agent／Web 的逐项边界、旧 Catalog 接入和任务文件位置见[入口支持矩阵](entry_points.md)。
+本文对应 V4.0.0 的视图、多轨月产品和本地分析工具。执行前检查当前环境的版本及命令。CLI／Agent／Web 的逐项边界、旧 Catalog 接入和任务文件位置见[入口支持矩阵](entry_points.md)。
 
 | 用户任务 | 保存的任务描述 | Agent 使用的 skill | 无 Agent 的入口 |
 | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ python -m s1grits catalog inspect --output-dir /data/output
 
 ## Skills 的可用性、版本与维护
 
-本仓库和源码包的 [`agents/skills/`](../agents/skills/README.md) 提供由规范源生成的发布副本，版本与 SHA-256 记录在 [manifest.json](../agents/skills/manifest.json)。Python wheel 不安装 skills，也不修改 Agent 配置；本候选尚未发布，不能据此认定 PyPI 上已有对应源码包。
+本仓库和源码包的 [`agents/skills/`](../agents/skills/README.md) 提供由规范源生成的发布副本，版本与 SHA-256 记录在 [manifest.json](../agents/skills/manifest.json)。Python wheel 不安装 skills，也不修改 Agent 配置。
 
 公开用户现阶段可以：
 
@@ -69,4 +69,4 @@ python -m s1grits catalog inspect --output-dir /data/output
 - 直接使用 CLI／Python；已有 Cube 从[小样本教程](getting_started_existing_cube_ZH.md)开始。既有 Web 的范围见[Web 指南](webapp.md)，不包含本次新增工具表单。
 - 数据交接任务可直接指定本仓库的 [s1-data-handoff](../agents/skills/s1-data-handoff/SKILL.md)；它链接到同一公开交接指南，自动发现取决于 Agent 配置。
 
-本文和两类通用 skill 对应 V4.0.0 候选功能。执行前核对 `python -m s1grits --version`、`s1grits.__file__` 和所需子命令帮助；V3 安装不因能读取 skill 就具备 V4 功能。发布副本的生成与维护方法见 [skills 维护说明](../agents/skills/README.md#maintain--维护)。
+本文和两类通用 skill 对应 V4.0.0 功能。执行前核对 `python -m s1grits --version`、`s1grits.__file__` 和所需子命令帮助；V3 安装不因能读取 skill 就具备 V4 功能。发布副本的生成与维护方法见 [skills 维护说明](../agents/skills/README.md#maintain--维护)。

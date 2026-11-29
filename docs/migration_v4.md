@@ -1,22 +1,20 @@
 # V3 to V4 migration / V3 至 V4 使用迁移
 
-This guide describes the development candidate targeting V4.0.0. It does not
-announce a published V4 package. Check the interpreter, imported package and
-command help before using candidate-only commands. Installing a new version
+This guide covers upgrading from V3 to V4.0.0. Check the interpreter, imported
+package and command help after installation. Installing a new version
 does not rewrite, relocate or regenerate an existing Cube.
 
-本文对应目标为 V4.0.0 的开发候选。升级软件不会自动修改历史 Cube，也不会把旧数据
-标记成新算法的结果。本地待发布包版本为 4.0.0；命令可用性以实际安装内容为准。
+本文对应 V3 至 V4.0.0 的升级。升级软件不会自动修改历史 Cube，也不会把旧数据
+标记成新算法的结果。安装后核对实际版本与命令入口。
 
 ## 1. Keep the old environment and verify the new one / 保留环境，核对入口
 
 Keep the working V3 environment, YAML and dataset provenance. Prepare a separate
 Python 3.12 environment using the [installation guide](installation.md); install
-the reviewed candidate checkout or wheel there. Do not install an assumed
-`s1grits==4.0.0` before publication. Optional backends have separate dependencies.
+`s1grits==4.0.0` there. Optional backends have separate dependencies.
 
 保留可工作的 V3 环境、原 YAML 和来源记录，按安装指南在独立 Python 3.12 环境安装
-候选源码或 wheel。需要 Web／视图时选择相应的 web／views 可选依赖；
+V4.0.0 软件包。需要 Web／视图时选择相应的 web／views 可选依赖；
 LandTrendr、CUSUM 和 GDAL 的安装条件见各自指南。既有中文 Web 保留，双语切换和
 新增工具接入在 `feature/web-console-v4` 后续交付；本次新增能力使用 CLI／Python。
 
@@ -94,5 +92,5 @@ Local CCDC is unavailable; GEE must be explicitly selected
 and currently supports single-point segmentation only.
 
 保留分析后端、版本、单位与参数。软件适配测试不代表 SAR 检测精度，也不代表跨平台、
-在线 GEE 或大洲规模验收。若候选不满足当前任务，继续使用保留的 V3 环境及原产品；
-不要让旧软件覆盖候选生成的新产品或元数据。
+在线 GEE 或大洲规模验收。若 V4 不满足当前任务，继续使用保留的 V3 环境及原产品；
+不要让旧软件覆盖V4 生成的新产品或元数据。
