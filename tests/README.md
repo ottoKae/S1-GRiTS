@@ -9,6 +9,7 @@ the evidence that fixes and optional tools still work.
 | Regression tests and fixtures | `tests/` | Tracked; not installed in the runtime wheel |
 | Reusable demo, diagnosis and benchmark tools | `tools/`, `scripts/`, `benchmarks/` | Track when documented and reusable |
 | One-off local diagnosis | `tooling/diagnostics/<run-id>/` | Ignored; not a public tool directory |
+| Other local tooling and pilot environments | `tooling/` | Entire directory ignored and excluded from distributions |
 | Disposable pytest output | `.test-tmp/<unique-run-id>/` | Ignored; pytest may clear this exact run directory |
 | Acceptance reports / real-data evidence | A separate retained project evidence location | Preserve; never classify as disposable merely by filename |
 | Manuscripts and paper analysis | Separate research checkout or local ignored directories | Not in software distributions |

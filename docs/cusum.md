@@ -1,6 +1,6 @@
 # Optional public CUSUM analysis (local experimental adapter)
 
-`analyze_cusum` reads a single existing scenes or monthly Cube instance and writes independent analysis maps. It never downloads bursts or modifies the parent. The default Cube pipeline and installation dependencies are unchanged. This adapter uses the separately installed [ec-jrc/nrt CuSum](https://nrt.readthedocs.io/en/stable/api_reference.html), not the unpublished Windowed CuSum method.
+`analyze_cusum` reads a single existing scenes or monthly Cube instance and writes independent analysis maps. It never downloads bursts or modifies the parent. The default Cube pipeline and installation dependencies are unchanged. This adapter uses the separately installed [ec-jrc/nrt CuSum](https://nrt.readthedocs.io/en/stable/api_reference.html).
 
 The verified backend is `nrt==0.3.0`, with NumPy 2.2.6 and Numba 0.61.2 in an isolated Python 3.12 test environment. nrt is EUPL-1.2 licensed. V4 ships the S1-GRiTS adapter and instructions; the user installs nrt separately. No nrt source, binaries or installation extra are bundled. See [the upstream license](https://github.com/ec-jrc/nrt/blob/v0.3.0/LICENSE).
 
@@ -30,10 +30,7 @@ python -m s1grits analyze_cusum --help
 The Resolver command requires Git and matches this development candidate's pinned
 access backend. Install nrt directly from its own distribution; S1-GRiTS does not
 redistribute it. Do not install this version combination into a production environment.
-The tested runtime is Windows x64 / Python 3.12. A fresh environment with no inherited
-site packages was also verified using the candidate wheel, the pinned Resolver source
-and this nrt/NumPy/Numba combination; dependency checks and direct-backend small-sample
-comparisons passed. Other platforms have not been verified here.
+The tested runtime is Windows x64 / Python 3.12. Other platforms have not been verified here.
 The local CLI/Python/Agent adapter remains experimental; Web submission and
 bundled backend distribution remain outside the V4 delivery scope.
 

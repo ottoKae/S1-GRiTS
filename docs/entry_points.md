@@ -153,7 +153,7 @@ for a delivered Cube and [runtime call paths](call_flow.md) for how the interfac
 | `notebooks/`, `assets/` | Tutorials and referenced illustrations / 教程与文档引用素材 |
 | `.github/` | CI and release workflows / 持续集成及发布流程 |
 
-`docs/_work/`, `tooling/diagnostics/`, `.test-tmp/`, local environments and Web job
+`docs/_work/`, `tooling/`, `.test-tmp/`, local environments and Web job
 ledgers stay outside Git. Keep disposable data in a dedicated test run directory;
 retain acceptance evidence separately. Manuscripts and research datasets do not belong
 in Python distributions. An ignored path is not permission to delete its contents.

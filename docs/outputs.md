@@ -260,13 +260,13 @@ and provenance metadata. It is not automatically a STAC directory. Export STAC f
 the existing products explicitly:
 
 ```bash
-s1grits catalog resync --output-dir ./output
+s1grits catalog resync --output-dir ./output --stac-format json
 ```
 
 The exporter declares **STAC 1.1.0**, with the DataCube v2.3.0 extension on Items.
 The JSON paths below describe this explicit export, not files promised by every
 production run. Check the export diagnostics and actual assets before distributing
-a catalog. The optional GeoParquet export stores Items in
+a catalog. Omitting `--stac-format json` selects GeoParquet, which stores Items in
 `collections/{collection_id}/items.parquet` instead of individual JSON files.
 
 #### Root Catalog

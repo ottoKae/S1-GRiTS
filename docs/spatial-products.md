@@ -20,7 +20,7 @@ s1grits points extract --config config/spatial_points.example.yaml
 Paths in a YAML file are relative to that file. Set the example paths before use.
 `source.root` can be a Zarr store or an existing directory containing
 `catalog.parquet`. Source imagery and metadata are read-only. Outputs must use
-a separate directory. No new remote `fetch` command is delivered in P1/P2.
+a separate directory. These commands read local products and do not fetch remote imagery.
 
 ## Selection and grids
 

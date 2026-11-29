@@ -1,4 +1,4 @@
-# 历史数据只读元数据导出：P1/P2 使用说明
+# 历史数据只读元数据导出
 
 `python -m s1grits.provenance build` 和 `verify` 为明确选定的本地 Zarr 生成、核验独立的 **metadata_only 配套目录**，记录已有结构、坐标、来源声明与未知项；不下载、不改写影像、不重建 Catalog，也不生成完整影像 ZIP。另有受限的 [`attach` 入库入口](#attach-historical-metadata)，用于把专门准备并核验的历史 release 附入现有数据根；下面第 1—6 节仍说明独立导出。
 
@@ -11,7 +11,7 @@
 - 明确数据根和需要说明的 store；`--store` 使用相对数据根的路径、正斜杠，可以重复指定。不自动扫描并导出整个数据集。
 - 导出根必须与生产根相互独立：不能相同，不能是生产根的子目录，也不能包含生产根。示例目录只是占位，请换成实际路径。
 - 先确认所选源数据已停止写入，再使用 `--quiescent`。这个参数是操作者的确认，**不会暂停下载、writer 或其他程序**。
-- 源根存在 `provenance/pending/*.json` 时，当前 P2 保守地拒绝整个根的核查。应由相应生产任务完成恢复与收尾，不要手工删除 pending 绕过保护；缺少历史证据或 SCL 本身不生成这种写入保护。
+- 源根存在 `provenance/pending/*.json` 时，只读导出会拒绝整个根的核查。应由相应生产任务完成恢复与收尾，不要手工删除 pending 绕过保护；缺少历史证据或 SCL 本身不生成这种写入保护。
 - 若源根已有生产 `provenance/current.json`，应复用其真实 generation 和执行证据，不能通过历史导出将它们改成 unknown；当前只读入口不负责把历史观察合并进生产 release。
 - `--dataset-id` 使用稳定、可公开的标识，最长 128 字符，只含字母、数字、点、下划线和连字符，首字符为字母或数字。搬运后沿用同一标识。
 - 不在 `--note` 中填密码、私人路径或认证信息。它是原样保留的说明，不是自动脱敏的运维日志。
@@ -125,11 +125,11 @@ ecuador_s1_metadata/
 
 ## 6. 能确认到什么程度
 
-P2 读取现有 Catalog、提交 sidecar、Zarr 属性与坐标，在发布前后比较盘点结果。它能发现所检查结构或关联发生变化，不能保证发现同时间、同格网的像元替换，更不能证明历史数值变换真正执行过。没有读取影像块，所以不是全像元校验，也不是生产与元数据的并发一致快照。
+只读导出工具读取现有 Catalog、提交 sidecar、Zarr 属性与坐标，在发布前后比较盘点结果。它能发现所检查结构或关联发生变化，不能保证发现同时间、同格网的像元替换，更不能证明历史数值变换真正执行过。没有读取影像块，所以不是全像元校验，也不是生产与元数据的并发一致快照。
 
 对 S1，不能仅凭 `VV_dB` 推断输入域或 nanmedian 所在域。对 S2，源元数据中的 scale/offset 与本地实际执行校正必须分开。来源资料不足时允许 partial_evidence；当前程序不虚构历史 runs，也不把当前工具代码摘要登记为生产代码。
 
-本入口不执行生产写入、追加／替换提交恢复或 SCL 新配对；这些操作按前述 P3 工作流实施，读取端按 P4 说明使用。自动完整影像文件夹复制及通用 ZIP 导出仍未提供。已有影像的正常生产功能不受本工具替代或接管。
+本入口不执行生产写入、追加／替换提交恢复或 SCL 新配对；生产记录与恢复见前述 S1 月度工作流，读取端使用支持发布版本校验的 GRiTS-Resolver。自动完整影像文件夹复制及通用 ZIP 导出仍未提供。已有影像的正常生产功能不受本工具替代或接管。
 
 扩大历史覆盖时先冻结 store／时间范围，再报告成功、失败和未知项。新增伴随目录仍是 metadata_only，覆盖扩大不等于历史处理过程已全部查明。
 
@@ -143,9 +143,9 @@ P2 读取现有 Catalog、提交 sidecar、Zarr 属性与坐标，在发布前�
 
 - 源 `metadata_root` 与目标 `dataset_root` 必须是两个独立、已经存在的目录，不可互相包含，不可通过 symlink／junction 访问。
 - 源 current 所指 release 必须是 `execution_kind=historical_import`，且通过 `verify` 与目标影像的结构核对。两端不得存在活动 provenance pending。
-- 源 release 的 `dataset.json` 必须含 `attachment_readme_sha256`，绑定源根中专门编写的 UTF-8 中文 `DATASET_README.md`。说明应适用于“此根已有影像”的交付方式，写明范围、读取方法和未知项。**普通 P5 配套包不能直接套用**：缺少该绑定时 attach 会拒绝；应先另行准备并验证新的不可变 release，不手工补改已发布版本或伪造摘要。
+- 源 release 的 `dataset.json` 必须含 `attachment_readme_sha256`，绑定源根中专门编写的 UTF-8 中文 `DATASET_README.md`。说明应适用于“此根已有影像”的交付方式，写明范围、读取方法和未知项。**普通独立配套包不能直接套用**：缺少该绑定时 attach 会拒绝；应先另行准备并验证新的不可变 release，不手工补改已发布版本或伪造摘要。
 - 先真正停止写入所选数据的下载、合成、修复及其他 writer，再传 `--quiescent`。该参数是操作者确认，不会自动停任务。attach 在核对目标基准至发布期间持有目标根的 `output_lock(dataset_root)`（`.s1grits.lock`），与使用同一根锁的操作互斥；它不能拦住绕过该锁的外部写入。
-- 目标已有 current 时，仅允许更新同一 dataset ID、同一 data revision 的历史元数据。**不能覆盖生产 current，不能把实际生产的 generation 降为 unknown，也不能用 attach 改变已发布 data revision。** 实际新增／替换应通过 P3 工作流记录新代次，再由 P4 重载。
+- 目标已有 current 时，仅允许更新同一 dataset ID、同一 data revision 的历史元数据。**不能覆盖生产 current，不能把实际生产的 generation 降为 unknown，也不能用 attach 改变已发布 data revision。** 实际新增／替换应通过生产工作流记录新代次，再由 Resolver 重载。
 
 ### 7.2 首次附入与重复执行
 
@@ -179,7 +179,7 @@ python -m s1grits.provenance verify --output-root $datasetRoot --dataset-root $d
 
 ### 7.3 从同一根读取
 
-附入后，支持 P4 的 Resolver 可直接发现数据根内的 provenance，无需再传 `metadata_root`：
+附入后，上述 Resolver 可直接发现数据根内的 provenance，无需再传 `metadata_root`：
 
 ~~~python
 from grits_resolver import ProvenanceView

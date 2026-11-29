@@ -70,7 +70,7 @@ CCDC may return a tail fit even for a series shorter than one year. The adapter 
 
 The scientific signature includes the selected backend/version, preset, input identity/hash, dates, pixel and preparation choices. Earth Engine is a managed backend whose server algorithm version cannot be pinned by this client; `service_version=managed_unpinned` records that limit. Keep the raw response and execution timestamp. The parent must remain unchanged while its series is read.
 
-The single-point entry remains one pixel per call. Local LandTrendr also supports the small batches below; Earth Engine remains single-point only. The adapters call public implementations and do not reuse unpublished research algorithms or private benchmark presets. Run live tests only explicitly with `S1GRITS_EE_TEST=1`; ordinary tests never require cloud credentials.
+The single-point entry remains one pixel per call. Local LandTrendr also supports the small batches below; Earth Engine remains single-point only. Run live tests only explicitly with `S1GRITS_EE_TEST=1`; ordinary tests never require cloud credentials.
 
 ## Small local point sets and windows
 

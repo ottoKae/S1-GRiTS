@@ -71,6 +71,7 @@ Work on a feature branch, then:
 1. Finish and review `CHANGELOG.md` under `Unreleased`.
 2. Close the release-scope decisions above, then set the next version in both
    version files and CITATION.cff; update the citation date for the actual release.
+   Keep `date-released` absent while the candidate is unpublished.
 3. Run the offline source gate.
 4. Run lint, tests and a local package build.
 5. Merge the reviewed commit to `main` and push `main` before tagging.

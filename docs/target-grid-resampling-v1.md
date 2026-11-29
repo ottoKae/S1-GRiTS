@@ -31,21 +31,17 @@ Zarr 写出。回归数据由测试生成，不随 Python 包分发论文手稿�
 参见 [GDAL 坐标近似说明](https://gdal.org/en/stable/programs/gdalwarp.html#approximate-transformation)
 和 [Rasterio 1.4.4 更新记录](https://github.com/rasterio/rasterio/blob/1.4.4/CHANGES.txt)。
 
-## 2. GeoTessera 参考与本项目实现
+## 2. 空间映射与雷达数值约束
 
-参考实现位于 `third_party/geotessera`。GeoTessera 对连续特征通道使用
-Rasterio/GDAL `reproject(..., Resampling.bilinear)`，其金字塔降采样另用
-`average`。S1-GRiTS 采用相同的连续场重投影原则，但没有复制或依赖
-GeoTessera 代码；实现集中在 `src/s1grits/resampling.py` 和现有镶嵌器中。
-
-S1-GRiTS 的雷达约束更严格：
+空间映射实现在 `src/s1grits/resampling.py` 和镶嵌器中，遵循以下约束：
 
 1. VV/VH RTC 数组先在**线性功率域**执行插值，再转换为 dB；不得直接对
    dB 值做双线性插值。
 2. 采用 GDAL 的 `src_nodata`、`dst_nodata` 和初始化掩膜语义，避免无效值
    参与权重计算或污染有效边界。
-3. 多 Burst 重叠区域保持既有的“首个有效像元优先”策略；双线性只改变
-   单个源到目标格网的重投影，不混合不同 Burst 的辐射值。
+3. 多 Burst 重叠区域默认使用“首个有效像元优先”策略；双线性只改变
+   单个源到目标格网的重投影。可选的 [average](intra_pass_average.md)、
+   [center](intra_pass_center.md) 和 [nlooks](intra_pass_looks.md) 策略另行决定重叠区取值。
 4. 跨 CRS、跨 UTM 带或非整数像元偏移的源先一次性预对齐，再按 Zarr
    block 做切片读取，避免每个 block 重复调用 GDAL。
 5. 分类静态层 `ls_map` 无条件使用最近邻。其余连续静态层在 10 米规格下
@@ -66,7 +62,7 @@ processing:
 示例：
 
 ```powershell
-conda run -n py312_s1grits_v3 s1grits process_scenes --config config/my_10m.yaml
+python -m s1grits process_scenes --config config/my_10m.yaml
 ```
 
 30 米与 10 米产品不能追加到同一个既有 Zarr store，因为 CRS/仿射变换、
@@ -111,11 +107,3 @@ Scenes、smonthly 和 static Zarr 根属性写入：
 6. `ls_map` 输出只包含合法类别/NoData，不出现双线性产生的小数类别。
 7. 10 米小样与 30 米基线做统计对照：均值、分位数和有效覆盖率差异需被
    记录；不得将视觉更平滑解释为新增空间信息。
-
-## 7. 建议首轮真实数据实验
-
-选择一个包含 Burst 接缝、NoData 边界和跨 UTM/MGRS 边缘的小时间窗，分别
-生产 `30m-auto`、`10m-auto` 和 `10m-nearest` 三组独立输出。比较运行时间、
-峰值内存、Zarr 大小、有效像元比例、VV/VH 线性功率统计、dB 分位数、接缝
-剖面和 `ls_map` 类别集合。通过数值门禁后，再扩大到一个完整 MGRS 瓦片和
-连续 12 个月；全国批处理前必须据 9 倍像元量重新核定容量和并发数。

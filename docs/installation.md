@@ -42,7 +42,7 @@ Python API users. Use the `web` extra when `s1grits serve` is required.
 
 ```bash
 # Clone repository
-git clone https://github.com/ottoKae/S1-GRiTS.git
+git clone --branch feature/data-cube-extensions --single-branch https://github.com/ottoKae/S1-GRiTS.git
 cd S1-GRiTS
 
 # Create conda environment
@@ -60,8 +60,10 @@ and `python -c "import s1grits; print(s1grits.__file__)"`.
 
 #### Optional: GRiTS-Resolver for existing-Cube access
 
-GRiTS-Resolver is installed separately for the Catalog/Resolver-based analysis
-and spatial readers. The compatible candidate used by this checkout's CI is
+S1-GRiTS includes `s1grits.resolver.CubeResolver` for the local tutorial and basic
+Catalog-based Zarr access. The separate GRiTS-Resolver package is needed by the
+spatial readers and provenance-aware access documented in their guides.
+The compatible candidate used by this checkout's CI is
 `0.3.1rc1`, pinned to a public source commit:
 
 ```bash

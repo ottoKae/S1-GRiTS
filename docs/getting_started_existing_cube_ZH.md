@@ -82,6 +82,6 @@ python -c "import json; from pathlib import Path; r=json.loads(Path('demo-run/mo
 
 Agent 的通用 `s1grits-analysis` skill 负责识别输入、调用相同命令并核对输出，不实现另一套算法，也不自动启用 GEE。可以直接向 Agent 提供“Cube 根目录、需要的操作、时段、输出目录”；多实例时补充 item ID。没有 Agent 时，本页命令就是完整的可重放入口。
 
-开发中的 skill 规范源位于工作区 `.agents/skills/s1grits-analysis/SKILL.md`，独立于 Python 包；安装本包不会自动安装 Agent skill。通用 skill 不依赖任何林业应用或私有研究模块。[LandTrendr 分析](segmentation.md)默认选择另装的本地 LT-rs 实验后端，支持单像元、小点集和小窗口；GEE 需显式选择，目前限单像元。CCDC 的本地实现仍未接入，不能自动切换 GEE。[CUSUM](cusum.md)仍是另装后端的实验入口。它们都不是完成本教程的前置条件。
+通用 skill 的获取方式见 [Agent 使用入口](../agents/skills/README.md)；安装 Python 包不会自动安装 Agent skill。[LandTrendr 分析](segmentation.md)默认选择另装的本地 LT-rs 实验后端，支持单像元、小点集和小窗口；GEE 需显式选择，目前限单像元。CCDC 的本地实现仍未接入，不能自动切换 GEE。[CUSUM](cusum.md)仍是另装后端的实验入口。它们都不是完成本教程的前置条件。
 
 验证本教程的测试位于 `tests/test_onboarding.py`，覆盖真实文件读写、mean／median、缺测、CLI／Python 一致性和源文件保持不变。教学样本用于验证上手路径，不证明科学检测精度或大洲规模性能。

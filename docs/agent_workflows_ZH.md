@@ -60,7 +60,6 @@ python -m s1grits catalog inspect --output-dir /data/output
 
 ## Skills 的可用性、版本与维护
 
-当前规范源位于维护工作区 `.agents/skills/s1grits-cube/` 与 `.agents/skills/s1grits-analysis/`。
 本仓库和源码包的 [`agents/skills/`](../agents/skills/README.md) 提供由规范源生成的发布副本，版本与 SHA-256 记录在 [manifest.json](../agents/skills/manifest.json)。Python wheel 不安装 skills，也不修改 Agent 配置；本候选尚未发布，不能据此认定 PyPI 上已有对应源码包。
 
 公开用户现阶段可以：
@@ -70,6 +69,4 @@ python -m s1grits catalog inspect --output-dir /data/output
 - 直接使用 CLI／Python；已有 Cube 从[小样本教程](getting_started_existing_cube_ZH.md)开始。既有 Web 的范围见[Web 指南](webapp.md)，不包含本次新增工具表单。
 - 数据交接任务可直接指定本仓库的 [s1-data-handoff](../agents/skills/s1-data-handoff/SKILL.md)；它链接到同一公开交接指南，自动发现取决于 Agent 配置。
 
-本文和两类通用 skill 对应 V4.0.0 候选功能。执行前核对 `python -m s1grits --version`、`s1grits.__file__` 和所需子命令帮助；V3 安装不因能读取 skill 就具备 V4 功能。发布副本不要手改；更新规范源后运行 `tools/export_agent_skills.py` 重新生成，方法见 skills README。已经使用规范源的本工作区无需再次安装发布副本。
-
-本轮操作验收包含真实单景小窗口的视图／物化重放，以及受控离线 COG 的配置／生产入口／续跑；后者不等同于在线下载或大规模生产验收。
+本文和两类通用 skill 对应 V4.0.0 候选功能。执行前核对 `python -m s1grits --version`、`s1grits.__file__` 和所需子命令帮助；V3 安装不因能读取 skill 就具备 V4 功能。发布副本的生成与维护方法见 [skills 维护说明](../agents/skills/README.md#maintain--维护)。

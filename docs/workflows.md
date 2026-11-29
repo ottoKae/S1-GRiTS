@@ -2,23 +2,15 @@
 
 ## Workflows
 
-### Workflow 1: Monthly Composites (removed — see Per-Scene Processing)
+New scenes and monthly products use `s1grits process_scenes`. Enable
+`processing.monthly` to produce per-track `smonthly` composites; set
+`processing.monthly.only: true` to write only those composites. Static layers
+can be generated as a paired post-stage or added to existing dynamic products.
 
-> The standalone monthly-composite workflow (`s1grits process`) was **removed
-> in v3.0.0**. Monthly composites are now produced by the scenes workflow: run
-> **Workflow 2: Per-Scene Processing** and enable `processing.monthly` to emit
-> the per-track `smonthly` composite cube alongside (or instead of, via
-> `processing.monthly.only`) the per-scene product. This shares the
-> bounded-memory blockwise pipeline and avoids a second full pass over the
-> bursts.
->
-> Monthly products written by earlier releases remain fully readable — the
-> `monthly` STAC/catalog product type is retained, and `s1grits mosaic`
-> continues to mosaic them.
+The old standalone `s1grits process` command was removed in V3. Historical
+`monthly` products remain readable; see [migration](migration_v4.md).
 
----
-
-### Workflow 2: Per-Scene Processing
+### Scenes and Monthly Products
 
 **Generate high-temporal-resolution outputs for each acquisition pass.**
 
@@ -41,7 +33,7 @@ Produce per-acquisition scene outputs suitable for:
 
 The tree includes optional STAC exports. Production writes Parquet catalogs and
 product metadata; `catalog.json`, `collections/` and `items/` are created by an
-explicit `s1grits catalog resync --output-dir <base_dir>`. See
+explicit `s1grits catalog resync --output-dir <base_dir> --stac-format json`. The default export format is GeoParquet. See
 [current output layout](outputs.md) for product labels and historical layouts.
 
 ```
@@ -74,9 +66,9 @@ explicit `s1grits catalog resync --output-dir <base_dir>`. See
         s1grits_smonthly_{TILE}_{DIR}_TK{track}_{YYYY-MM}.png
     items/
       scenes_{DIR}_{bands}/
-        {TILE}_{DIR}_{DATE}.json          # STAC Item per scene
+        <scene_item_id>.json             # STAC Item per scene
       smonthly_{DIR}_{bands}/
-        {TILE}_{DIR}_{YYYY-MM}.json       # STAC Item per month
+        <monthly_item_id>.json           # STAC Item per month
 ```
 
 #### CLI Command
@@ -98,7 +90,8 @@ processing:
   
   # Optional: Generate monthly composites from scenes
   monthly:
-    enabled: false            # Set true to produce both scenes + monthlies
+    enabled: false            # Set true for monthly output
+    only: false               # Keep scenes output when monthly is enabled
     composite_method: "nanmedian"
     generate_cog: true
     generate_preview: true
@@ -106,26 +99,26 @@ processing:
 
 #### Acquisition Group Output
 
-Each acquisition group (track) produces **one Zarr data cube** containing all
-time steps. Store names key on the track only — the per-acquisition burst
+Each tile/direction/track/product variant produces **one Zarr data cube** containing its
+time steps. Store names use the track — the per-acquisition burst
 count is time-varying (edge truncation, ASF gaps) and is recorded as
 `n_bursts` provenance in the catalog, never in the filename:
 
 **Example for Track 142:**
 - Zarr: `s1grits_scenes_17MQV_DESCENDING_TK142.zarr`
 - Time dimension: 5 acquisitions in January 2026
-- Perfect spatial alignment across all time steps
+- Shared spatial coordinates across time steps
 
 **Example for Track 40:**
 - Zarr: `s1grits_scenes_17MQV_DESCENDING_TK40.zarr`
 - Time dimension: 4 acquisitions in January 2026
-- Different spatial footprint (non-overlapping with TK142)
+- Separate track identity and spatial footprint; overlap depends on coverage
 
 ---
 
 <a id="static-alignment"></a>
 
-### Workflow 3: Paired static layers
+### Paired static layers
 
 RTC-STATIC supplies `local_inc_angle`, `inc_angle`, `ls_map`,
 `number_of_looks`, `rtc_anf_beta0` and `rtc_anf_sigma0`. These reference
