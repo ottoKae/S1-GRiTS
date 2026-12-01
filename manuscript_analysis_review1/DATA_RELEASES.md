@@ -1,6 +1,8 @@
 # Published data and code
 
-Verified against public Zenodo metadata on 29 November 2026.
+Attachment names in all five records were rechecked on 1 December 2026.
+The science record's public README, checksums and source-data manifest were
+also downloaded and verified against its published sizes and MD5 checksums.
 Start with [Paper reproduction](docs/PAPER_REPRODUCTION.md).
 
 | Component | DOI | Attachments |
@@ -30,9 +32,12 @@ The Zenodo code ZIP is an immutable published snapshot. Later repository path
 options and license supplements have their own CODE_MANIFEST. Preserve the
 original archives and do not identify modified code as the published bytes.
 
-The final Figure 9 renderer is available in this repository. `S1GRiTS_Q2_heatmap_reproducibility_20261129_v8.zip` is a separately prepared local addendum; it has not been uploaded to Zenodo. Earlier published archives remain unchanged.
+For current Figure 9, use this repository's final renderer with the frozen
+`experiments/q2-dotplot-compact-20261127/v10/q2_track_organization.csv` in the
+published source-data ZIP. No additional Q2 archive is required to redraw the heatmap.
 
-`S1GRiTS_display_replay_inputs_20261130.zip` is a second local candidate containing
-selected map displays and Figure 9 case inputs. Its replay was tested; public
-release and third-party attribution/redistribution checks are pending.
-See [Display replay](docs/DISPLAY_REPLAY.md).
+Local Q2 and map replay bundles are not downloads from these records. The
+separate case-summary command still lacks a public input identified in
+[Display replay](docs/DISPLAY_REPLAY.md); map sources are listed in
+[Input sources](docs/MAP_INPUT_SOURCES.md). Existing releases remain the data
+reference; this guide does not depend on a new Zenodo version.

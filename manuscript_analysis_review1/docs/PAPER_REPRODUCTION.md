@@ -17,9 +17,9 @@ locally prepared map and Figure 9 case supplement.
 
 Figure 9 uses the four-panel heatmap adopted on 29 November 2026, with the
 same frozen display CSV as the archived v10 dot plot. This directory includes
-the final `ppt_layout_v8` renderer, its helper and the case-summary script. The separate attachment
-`S1GRiTS_Q2_heatmap_reproducibility_20261129_v8.zip` contains these scripts and
-their frozen inputs; it is prepared locally and is not yet in the Zenodo record.
+the final `ppt_layout_v8` renderer, its helper and the case-summary script.
+The heatmap uses the existing public source-data ZIP; no new Q2 data release
+is required. The separate case-summary input gap is documented below.
 
 ## Download and extract
 
@@ -56,7 +56,8 @@ For current Figure 9, also copy the repository's
 [final renderer](../src/q2_track_organization_heatmap_ppt_layout.py) and
 [drawing helper](../src/q2_track_organization_heatmap.py) into the extracted
 `src/` directory, preserving their filenames. The published code ZIP predates
-this layout. The local v8 addendum provides a self-contained alternative once supplied.
+this layout. These two repository files and the existing source-data ZIP
+are sufficient for the heatmap command below.
 
 ## Install the lightweight environment
 
@@ -93,8 +94,8 @@ NumPy 2.4.1, Pandas 3.0.0, Matplotlib 3.10.8 and Arial on Windows;
 see [reference rendering dependencies](../requirements-figure9.txt).
 The Python 3.12 quickstart also reproduces the values, but font metrics and
 rendering can differ. These plotting scripts run independently of the software package.
-The separate Q2 attachment also includes `README_Q2_HEATMAP.md`, with the
-standalone commands and case-summary reproduction for the Results example.
+The separate Results case-summary command has an additional input requirement;
+see [case-summary availability](DISPLAY_REPLAY.md#figure-9-case-summary).
 
 **Table 3: Q1 spatial summaries**
 
@@ -136,14 +137,14 @@ names are in [Published components](../DATA_RELEASES.md).
 | Paper item | Required attachments / inputs | Entry and environment | Expected result / verification scope |
 |---|---|---|---|
 | Figures 1, 4 | Author PowerPoint sources, outside verified C | PowerPoint export | Workflow diagrams; no public scripted entry yet |
-| Figure 2 | S + prepared display supplement (publication pending) | `src/plot_figure2_crop_types.py --display-vectors inputs/maps/study_display.gpkg`; [full command](DISPLAY_REPLAY.md) | Replayed: 12 exact-round-trip geometry layers; adopted PDF pixel-identical at 144 dpi |
-| Figure 3 | S + prepared display supplement | `src/figure3_burst_geometry.py --out reproduced/figure3`; map environment | Replayed: adopted PDF pixel-identical at 144 dpi; supplement publication pending |
+| Figure 2 | S + local display inputs (not publicly supplied) | `src/plot_figure2_crop_types.py --display-vectors inputs/maps/study_display.gpkg`; [full command](DISPLAY_REPLAY.md) | Replayed: 12 exact-round-trip geometry layers; adopted PDF pixel-identical at 144 dpi |
+| Figure 3 | S + local display inputs (not publicly supplied) | `src/figure3_burst_geometry.py --out reproduced/figure3`; map environment | Replayed: adopted PDF pixel-identical at 144 dpi; additional display inputs not publicly supplied |
 | Figure 5 e–h | C + S | `python src/figure5_crop_timeseries.py --out reproduced/figure5_curves --extra-series experiments/figure5-layout-20261123/annual_crops_20261125/results --natural-series experiments/figure5-eight-classes-20261125 --split-classes` | Replayed on 30 November: eight classes, 6,722 statistics rows and PDF/PNG/SVG |
-| Figure 5 complete | S + prepared display supplement | `src/figure5_product_layout.py`; [commands](DISPLAY_REPLAY.md) | Replayed: maps pixel-identical; 6,722 statistics rows agree; full layout has legend differences |
-| Figure 6 | S + prepared display supplement | `src/plot_figure9_eight_sites_polar.py --seven-regions --tick-step 1.5 --out reproduced/figure6` | Replayed: adopted PDF pixel-identical at 144 dpi; supplement publication pending |
+| Figure 5 complete | S + local display inputs (not publicly supplied) | `src/figure5_product_layout.py`; [commands](DISPLAY_REPLAY.md) | Replayed: maps pixel-identical; 6,722 statistics rows agree; full layout has legend differences |
+| Figure 6 | S + local display inputs (not publicly supplied) | `src/plot_figure9_eight_sites_polar.py --seven-regions --tick-step 1.5 --out reproduced/figure6` | Replayed: adopted PDF pixel-identical at 144 dpi; additional display inputs not publicly supplied |
 | Figures 7, 8; Supplementary Figure 1 | S + current repository code | Q1 renderer with `--replay-root .`; [full commands](DISPLAY_REPLAY.md) | Public-input rendering passed; source/hash checks active; all three PDFs pixel-identical at 144 dpi using the tested Q1 environment (Matplotlib 3.11.0) |
 | Archived Q2 v10 | C + S | `experiments/q2-dotplot-compact-20261127/v10/q2_track_organization_dotplot_v10.py` | Historical dot plot |
-| Current Figure 9 | Same frozen Q2 display CSV; latest script in this directory or the separate Q2 attachment | Heatmap command above | Four-panel PDF/PNG/SVG; 108 values and 12 missing cells |
+| Current Figure 9 | S + latest renderer and helper in this directory | Heatmap command above | Four-panel PDF/PNG/SVG; 108 values and 12 missing cells |
 | Table 1; Supplementary Tables 1, 3 | Product specifications and archived configuration metadata | Authored tables; no numerical generator | Check cited definitions and configurations |
 | Table 2 | S + current repository code | `python tooling/reproduce_table2.py --out reproduced/table2` | All six rows and both tile date ranges verified from archived product identities |
 | Table 3 | C + S | Standard-library validator above | 22 rows, 66 means, 44 counts |

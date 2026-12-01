@@ -1,6 +1,6 @@
 # Q1、Q2 与 Figure 5 数据复现
 
-更新说明：2026-11-29 手稿 Figure 9 已改为四面板热图，使用与归档 v10 点图相同的冻结数值。当前目录已纳入热图与案例汇总入口；对应补充包为 `S1GRiTS_Q2_heatmap_reproducibility_20261129_v8.zip`，作为独立附件准备，尚未加入已发布的 Zenodo 记录。
+更新说明：2026-11-29 手稿 Figure 9 已改为四面板热图，使用与归档 v10 点图相同的冻结数值。当前目录已纳入热图与案例汇总入口。热图使用已有 Zenodo source-data ZIP 中的冻结 CSV，不需要新的 Q2 数据包或 Zenodo 版本；独立案例汇总的输入缺口见下文。
 
 当前图表编号与公开附件快速入口见 [Paper reproduction](PAPER_REPRODUCTION.md)。截至 2026-11-29，Q1 空间图对应 Figures 7/8，Q2 对应 Figure 9，22 行统计表对应 Table 3；历史脚本及输出文件名保持不变。
 
@@ -28,7 +28,7 @@ Python 环境需包含 NumPy、Pandas、SciPy、Matplotlib、Rasterio、GeoPanda
 python src/q2_track_organization_heatmap_ppt_layout.py --data experiments/q2-dotplot-compact-20261127/v10/q2_track_organization.csv --out reproduced/q2_heatmap
 ```
 
-热图的 120 个单元包括 108 个有效值和 12 个缺测单元。补充包包含相同输入表、绘图脚本、案例源表、冻结案例结果和校验清单，解压后可独立复现，无需下载 SAR 影像。案例重建命令及共同月份指标、各自有效月份覆盖的区别见补充包的 `README_Q2_HEATMAP.md`。旧 v10 点图脚本仅保留作历史复现。
+热图的 120 个单元包括 108 个有效值和 12 个缺测单元，重绘不需要下载 SAR 影像。独立案例汇总已用本地保留表核验，但所需 `reference_member_summary.csv` 未出现在已核对的公开清单及 ZIP 成员中，因此不列为公开输入已闭环路线；命令与缺项见 [Display replay](DISPLAY_REPLAY.md#figure-9-case-summary)。旧 v10 点图脚本仅保留作历史复现。
 
 上游汇总到展示数据的逻辑保存在 `src/plot_q2_track_organization.py`，原制图交付 CSV 同时保留在 `experiments/q2-track-organization-20261127/plot_handoff/`。`mean_abs` 来自有效像元/年份统计；缺少资格的比较保留为空，不能填零。
 

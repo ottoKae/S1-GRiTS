@@ -3,13 +3,15 @@
 **Start with [Paper reproduction](docs/PAPER_REPRODUCTION.md): downloads, environment, commands and expected results for the current figure/table numbers.**
 
 The [figure/table audit](docs/REPRODUCTION_AUDIT.md) identifies tested replay
-routes and remaining map inputs, with results checked on 30 November 2026.
+routes and remaining map inputs, with replay and source checks completed on
+30 November and 1 December 2026.
 [Display replay](docs/DISPLAY_REPLAY.md) adds the tested Table 2 counting entry,
 portable Q1 paths and the locally prepared map/case supplement.
 
 This directory holds the selected code used for the revised S1-GRiTS manuscript.
 Adopted plotting entries are indexed in [Figure entries](docs/FIGURE_ENTRIES.md).
-Scientific input data and result tables are packaged separately for Zenodo;
+Scientific input data and result tables are archived in the existing
+[Zenodo records](DATA_RELEASES.md);
 the private review workspace, review correspondence and superseded experiments
 are not part of this code release.
 

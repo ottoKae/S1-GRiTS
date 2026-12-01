@@ -13,18 +13,17 @@ Use the current `manuscript_analysis_review1/` code tree and extract
 `experiments/` directory must sit beside `src/` and `tooling/`.
 
 **Table 2 and the Q1 spatial figures use these public inputs directly.** The
-map layouts and Figure 9 case summary additionally use the locally prepared
-`S1GRiTS_display_replay_inputs_20261130.zip`. This supplement is **not yet a
-published Zenodo attachment**. It supplies selected map geometries, hillshades,
-frozen display panels, grid files and the missing case-summary table. Its
-manifest records each payload hash and transformations; old archives and
-execution receipts remain unchanged. Third-party source attribution and
-redistribution terms must be resolved before publishing the map supplement;
-[source-specific findings](MAP_INPUT_SOURCES.md) identify the Esri background
-and the unresolved lineage/metadata rather than treating all inputs alike.
+map layouts and Figure 9 case summary were tested with additional local
+inputs, kept in `S1GRiTS_display_replay_inputs_20261130.zip` for audit purposes.
+That ZIP is **not a public download**. It contains selected map geometries,
+hillshades, frozen display panels, grids and the case-summary table. Its
+manifest records payload hashes and transformations; original archives and
+execution receipts remain unchanged. [Input sources](MAP_INPUT_SOURCES.md)
+lists provider references and unresolved acquisition details.
 
-Once supplied, extract the supplement into the same analysis directory. Run
-all commands below from that directory. The tested display environment is
+Run the public Table 2 and Q1 commands below from the analysis directory.
+The map and case commands document the local checks; they require the additional
+inputs described in their sections. The tested display environment is
 Python 3.14.2 on Windows, with Arial available for Figure 9:
 
 ```sh
@@ -83,7 +82,7 @@ pixel-identical to the adopted figures at 144 dpi. No plotting formula or
 scientific array was changed. An earlier 3.10.8 replay had rendering differences;
 the Q1 dependency file records the version that removed them.
 
-## Map layouts: prepared supplement required
+## Map layouts: additional local inputs required
 
 ```sh
 python src/plot_figure2_crop_types.py --display-vectors inputs/maps/study_display.gpkg --terrain inputs/maps/terrain --mag2020 --mqv --out reproduced/figure2
@@ -107,6 +106,12 @@ differences and is not claimed to be pixel-identical.
 
 ## Figure 9: case summary
 
+This is a separate, locally verified route. The required
+`experiments/q2-reference-scale-20261129/results/reference_member_summary.csv`
+is absent from the checked public science manifest and inspected ZIP member lists.
+The support CSV is already in the source-data ZIP. Run this command only when
+both inputs are available; it is not needed to redraw the heatmap.
+
 ```sh
 python src/q2_track_organization_case.py --reference experiments/q2-reference-scale-20261129/results/reference_member_summary.csv --support experiments/q2-track-organization-20261127/final_results/17MQV/class_support_summary.csv --out reproduced/figure9_case
 ```
@@ -114,8 +119,7 @@ python src/q2_track_organization_case.py --reference experiments/q2-reference-sc
 `case_summary.csv` and `case_metrics.json` reproduce the retained 17MQV native
 forest VV example for 2017–2025, including its 367,932-pixel spatial support.
 The three summary rows and paired-change metrics agree within `1e-12`; input
-hashes match the original case receipt. The unchanged 80,790-byte v8 addendum
-also passed both heatmap and case commands after standalone extraction; it needs
-no map supplement. It remains unpublished. This recalculates a case from retained
-summary tables, not from original observations. The heatmap itself uses the
+hashes match the original case receipt. Local standalone-bundle checks also
+passed, but those bundles are not public attachments. This recalculates a case
+from retained summary tables, not from original observations. The heatmap itself uses the
 already-public display CSV; its command is in [Paper reproduction](PAPER_REPRODUCTION.md).
