@@ -1,0 +1,5 @@
+{
+  "role": "Historical upper-panel source; not a runtime dependency",
+  "source": "src/q3_mosaic_spatial_plate.py",
+  "sha256": "317db7230f587ff7b197c3c44d3747cd77f4d557cb14639894a48ecc3a88017d"
+}

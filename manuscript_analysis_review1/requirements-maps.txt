@@ -1,0 +1,14 @@
+# Display replay tested on Python 3.14.2 / Windows; not the SAR production environment.
+numpy==2.4.1
+pandas==3.0.0
+matplotlib==3.10.8
+scipy==1.17.0
+rasterio==1.5.0
+pyproj==3.7.2
+geopandas==1.1.2
+pyarrow==23.0.0
+PyMuPDF==1.26.7
+pillow==12.1.0
+shapely==2.1.2
+pyogrio==0.12.1
+affine==2.4.0

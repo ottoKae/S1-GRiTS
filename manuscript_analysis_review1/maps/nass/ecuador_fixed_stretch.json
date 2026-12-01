@@ -1,0 +1,39 @@
+{
+  "vrt_source": "/srv/s1grits/releases/S1-GRiTS_Zenodo_Release_v1/component_01_Ecuador_mainland_DESC_2026Jan/vrt/17MMU-18NVF-2026-01-DESCENDING-4326.vrt",
+  "p_min": 2,
+  "p_max": 98,
+  "bands_configured": {
+    "R": {
+      "band_index_0based": 0,
+      "band_name": "VV_dB",
+      "vmin_clipped": -22.96257972717285,
+      "vmax_clipped": -4.803164482116699
+    },
+    "G": {
+      "band_index_0based": 1,
+      "band_name": "VH_dB",
+      "vmin_clipped": -32.474056243896484,
+      "vmax_clipped": -11.75256061553955
+    },
+    "B": {
+      "band_index_0based": 4,
+      "band_name": "VV_glcm_CONTR",
+      "vmin_clipped": 0.0,
+      "vmax_clipped": 0.4725119471549988
+    }
+  },
+  "vrt_percentiles": {
+    "r": [
+      -22.96257972717285,
+      -4.803164482116699
+    ],
+    "g": [
+      -32.474056243896484,
+      -11.75256061553955
+    ],
+    "b": [
+      0.0,
+      0.4725119471549988
+    ]
+  }
+}

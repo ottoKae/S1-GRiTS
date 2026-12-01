@@ -138,9 +138,9 @@ For production jobs, use [`s1grits-cube`](agents/skills/s1grits-cube/SKILL.md) w
 
 ## Reproduce the paper
 
-The [paper reproduction guide](https://github.com/ottoKae/S1-GRiTS/blob/research/paper-analysis/manuscript_analysis_review1/docs/PAPER_REPRODUCTION.md) maps the paper's figures and tables to data, environments, commands and expected outputs. Start with Figure 9 and Tables 3, 6 and 7; use the current repository renderer for the final Figure 9 layout.
+The [paper reproduction guide](manuscript_analysis_review1/docs/PAPER_REPRODUCTION.md) maps the paper's figures and tables to data, environments, commands and expected outputs. Start with Figure 9 and Tables 3, 6 and 7; use the current repository renderer for the final Figure 9 layout.
 
-[Analysis code](https://github.com/ottoKae/S1-GRiTS/blob/research/paper-analysis/manuscript_analysis_review1/README.md) · [Published datasets](https://github.com/ottoKae/S1-GRiTS/blob/research/paper-analysis/manuscript_analysis_review1/DATA_RELEASES.md)
+[Analysis code](manuscript_analysis_review1/README.md) · [Published datasets](manuscript_analysis_review1/DATA_RELEASES.md)
 
 ## Documentation
 

@@ -138,9 +138,9 @@ python -m s1grits process_scenes --config my_run.yaml
 
 ## 复现论文
 
-[论文复现指南](https://github.com/ottoKae/S1-GRiTS/blob/research/paper-analysis/manuscript_analysis_review1/docs/PAPER_REPRODUCTION.md)列出图表对应的数据、环境、命令和预期结果。可以先复现 Figure 9 与 Tables 3、6、7；Figure 9 的最终排版使用当前仓库中的绘图入口。
+[论文复现指南](manuscript_analysis_review1/docs/PAPER_REPRODUCTION.md)列出图表对应的数据、环境、命令和预期结果。可以先复现 Figure 9 与 Tables 3、6、7；Figure 9 的最终排版使用当前仓库中的绘图入口。
 
-[分析代码](https://github.com/ottoKae/S1-GRiTS/blob/research/paper-analysis/manuscript_analysis_review1/README.md) · [公开数据](https://github.com/ottoKae/S1-GRiTS/blob/research/paper-analysis/manuscript_analysis_review1/DATA_RELEASES.md)
+[分析代码](manuscript_analysis_review1/README.md) · [公开数据](manuscript_analysis_review1/DATA_RELEASES.md)
 
 ## 文档
 

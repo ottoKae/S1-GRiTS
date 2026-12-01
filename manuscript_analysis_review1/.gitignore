@@ -1,0 +1,22 @@
+# Keep extracted source data and generated figures outside Git.
+/experiments/**
+!/experiments/**/
+!/experiments/**/*.py
+!/experiments/**/*.sh
+!/experiments/**/*.ps1
+/data/
+/inputs/
+/reproduced/
+/SOURCE_DATA_MANIFEST.csv
+/SOURCE_DATA_README.md
+/tooling/two_tile_numeric/q1_adopted_rows.csv
+/tooling/two_tile_numeric/references/
+*.npy
+*.npz
+*.zip
+*.tar.gz
+*.png
+*.pdf
+*.svg
+!/experiments/q2-track-organization-20261127/deployment/17MPU.json
+!/experiments/q2-track-organization-20261127/deployment/17MQV.json

@@ -1,0 +1,1 @@
+This license text was retrieved from the S1-GRiTS v3.0.0 tag (902232eab9c8611db24bbc4b2c8f37f4a7206197). It is supplementary license documentation, not a file contained in the original experiment code-hash receipt. Historical code hashes remain unchanged.
