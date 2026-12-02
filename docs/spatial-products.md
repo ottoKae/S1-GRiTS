@@ -80,7 +80,7 @@ source:
 the original dataset root. If `source.root` is already that root, omit it.
 `metadata_root` is optional for datasets with attached `provenance/current.json`.
 The reader uses GRiTS-Resolver's `ProvenanceView`; it never attaches or edits
-metadata in a frozen MGRS dataset. The compatible candidate is `0.3.1rc1`,
+metadata in a frozen MGRS dataset. The compatible candidate is `0.4.0rc1`,
 available from the following pinned public source commit:
 
 ```powershell
