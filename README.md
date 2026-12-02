@@ -1,6 +1,28 @@
-# S1-GRiTS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/logo-dark.png">
+    <img src="assets/logo/logo.png" width="200" alt="S1-GRiTS logo">
+  </picture>
+</p>
 
-**English** | [简体中文](README.zh-CN.md)
+<p align="center">
+  <em>A Sentinel-1 spatiotemporal data cube ready for direct agentic access.</em>
+  <br>
+  <em>Each pixel knows where it came from. Geometry is not erased.</em>
+</p>
+<p align="center"><strong>English</strong> | <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center">
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12"></a>
+  <a href="https://github.com/ottoKae/S1-GRiTS/releases/tag/v4.0.0"><img src="https://img.shields.io/badge/version-4.0.0-orange" alt="Version 4.0.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20NC-green" alt="License: PolyForm Noncommercial"></a>
+</p>
+<p align="center">
+  <a href="docs/installation.md"><img src="https://img.shields.io/badge/Windows-0078D4?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xIDFoMTB2MTBIMXptMTIgMGgxMHYxMEgxM3pNMSAxM2gxMHYxMEgxem0xMiAwaDEwdjEwSDEzeiIvPjwvc3ZnPg%3D%3D" alt="Windows"></a>
+  <a href="docs/installation.md"><img src="https://img.shields.io/badge/Linux-FCC624?logo=linux&amp;logoColor=black" alt="Linux"></a>
+  <a href="docs/installation.md"><img src="https://img.shields.io/badge/macOS-000000?logo=apple&amp;logoColor=white" alt="macOS"></a>
+</p>
+
+---
 
 Turn Sentinel-1 OPERA RTC bursts into **queryable, incrementally updated Zarr Data Cubes** on a shared MGRS grid. Build once, then reuse the Cube for feature extraction and time-series analysis.
 
