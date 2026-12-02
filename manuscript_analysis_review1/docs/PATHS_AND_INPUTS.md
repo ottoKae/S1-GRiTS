@@ -54,10 +54,18 @@ The terrain directory contains `17MPU_Esri_Hillshade_Zoom10.tif` and
 requires its frozen terrain array, `dem_receipt.json` and tile geometry under
 `experiments/`. Shapefiles need their companion files; a .shp alone is incomplete.
 
-The burst composition uses the frozen upper-panel PDF in
-`experiments/figure3-geometry-20261125/tile_extent_vertical_softblue/upper/`,
-the warp-integrity input/header records, and the grid directory above.
-Use `python src/figure3_burst_geometry.py --out reproduced/burst_geometry`.
+Figure 3 redraws its upper panels from public geometry inputs by default.
+From this repository's analysis directory, run:
+
+```sh
+python src/figure3_burst_geometry.py --grid-data ../src/s1grits/data --out reproduced/figure3
+```
+
+The repository grid files match the adopted input hashes. The source-data ZIP
+supplies the boundaries and warp-integrity input/header records; see
+[public geometry inputs](DISPLAY_REPLAY.md#figure-3-public-geometry-inputs).
+For historical layouts, `--upper-pdf PATH` can instead reuse a supplied PDF
+from `experiments/figure3-geometry-20261125/tile_extent_vertical_softblue/upper/`.
 
 The seven-region illustration reads the `inputs/` trees beneath
 `figure9-five-sites-20261126`, `figure9-eight-sites-polar-20261126` and
@@ -76,7 +84,6 @@ metadata must not override these adopted inputs. Run with `--seven-regions
 --tick-step 1.5` for the adopted graticules. Context inputs for older layout
 branches still need to be present, as described above.
 
-The data-release inventories remain authoritative. The
-[30 November audit](REPRODUCTION_AUDIT.md) identifies which of these map inputs
-remain pending public release. A new display supplement has been prepared
-and tested; existing published archives remain unchanged.
+The [data releases](../DATA_RELEASES.md) identify published inputs. The
+[reproduction status](REPRODUCTION_AUDIT.md) distinguishes public routes from
+map redraws requiring additional local inputs.

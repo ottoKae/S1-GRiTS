@@ -6,8 +6,8 @@ Check `python -m s1grits --version`, `s1grits.__file__` and the relevant command
 
 本文对应 V4.0.0。先核对版本、实际导入位置和命令
 帮助。CLI／Python 执行计算；Agent 根据通用 skill 选择输入、调用已有命令并检查结果。
-本次保留既有中文 Web；双语控制台、新工具接入和 Web 修复保存在 `feature/web-console-v4`，
-后续审阅后再合并发布。**YAML 保存生产配置，skill 是操作说明，两者不是替代关系。**
+中文 Web 提供生产配置和目录浏览；分析工具通过 CLI／Python 调用。
+**YAML 保存生产配置，skill 帮助 Agent 执行对应操作。**
 
 Upgrading an existing installation? Start with [migration and compatibility](migration_v4.md).
 已有 V3 环境或历史 Cube，请先阅读迁移说明；安装新软件不会自动改写历史产品。
@@ -62,35 +62,34 @@ input, item ID and expected numerical results for a first run.
 ## Support matrix / 支持矩阵
 
 “Agent” means invoking the listed CLI/API using matching documentation, not a separate
-backend. “Web” below means the retained Chinese interface. New tool forms and
-bilingual switching are deferred to `feature/web-console-v4`; CLI availability
-does not imply a matching form control.
+backend. “Web” below means the bundled Chinese interface. The table lists its
+available controls alongside the CLI/Python capabilities.
 
 | Capability / 能力 | CLI or Python entry | Agent skill | Retained Web / 既有页面 | Boundary / 主要边界 |
 | --- | --- | --- | --- | --- |
 | Scenes / 逐景生产 | `process_scenes --config` | `s1grits-cube` | Yes / 支持 | 生产 YAML；保留当前默认策略 |
 | Monthly / 月合成 | 同一生产入口；`processing.monthly` | `s1grits-cube` | 既有生产表单 | 逐轨合成；不是跨轨融合；新增策略使用 YAML/CLI |
 | Static / 静态图层 | 生产 Static post-stage | `s1grits-cube` | 随动态产品启用 | Web 不单独启动 Static |
-| Intra-pass / 同次获取 burst 拼接 | [first_valid_pixel / average](intra_pass_average.md)、[bursts_center](intra_pass_center.md)、[nlooks_weighted](intra_pass_looks.md) | `s1grits-cube` | 既有默认策略；新增选择暂缓 | 可选方法沿用已有 30 m、无滤波／月合成／Static 等组合限制；nlooks 需匹配权重资产 |
-| Inspect / 精确实例读取 | Catalog + `CubeResolver` | 两种 skill | 既有目录浏览；新实例/group/view接入暂缓 | CLI/Resolver不默认选第一条；原生 group／view locator |
+| Intra-pass / 同次获取 burst 拼接 | [first_valid_pixel / average](intra_pass_average.md)、[bursts_center](intra_pass_center.md)、[nlooks_weighted](intra_pass_looks.md) | `s1grits-cube` | 默认策略 | 可选方法沿用已有 30 m、无滤波／月合成／Static 等组合限制；nlooks 需匹配权重资产 |
+| Inspect / 精确实例读取 | Catalog + `CubeResolver` | 两种 skill | 目录浏览；不支持新实例/group/view | CLI/Resolver不默认选第一条；原生 group／view locator |
 | Register / 显式登记已有资产 | `catalog register` | `s1grits-cube` | 无登记表单 | CLI 写集合元数据；不复制影像 |
-| Features / 特征与滤波 | [`derive_cube`](cube_derivatives.md) | `s1grits-analysis` | 暂缓接入 | 已有实体、新输出；操作组合须满足 CLI 约束 |
-| Monthly derivative / 派生月产品 | `derive_cube --monthly` | `s1grits-analysis` | 暂缓接入 | 明确单轨 scenes 父代；已有月产品不能当 scenes 重合成 |
-| Interpolation / 时间插值 | [`derive_cube --interpolation`](temporal_interpolation.md) | `s1grits-analysis` | 暂缓接入 | 单独操作；显式计算域、最大间隔；不外推，不把插值当新观测 |
-| Virtual selection/features / 虚拟选择与特征 | [`view create`](cube_views.md) | `s1grits-analysis` | 暂缓接入 | 时间／窗口及 VV/VH/Ratio/RVI；仅保存定义，依赖父数据 |
-| Materialize / 显式物化 | `view materialize` | `s1grits-analysis` | 暂缓接入 | 单独操作，写新实体；无隐式物化 |
-| Multi-track monthly / 多轨月组合 | [`view multitrack`](multitrack_monthly.md) | `s1grits-analysis` | 暂缓接入 | 同格网／方向及统计范围兼容的单轨派生月实体；贡献轨道数不同于 n_obs |
-| Local LandTrendr | [`analyze_segments`, `analyze_segments_batch`](segmentation.md) | `s1grits-analysis` | 暂缓接入 | 实验 LT-rs 0.4.0；明确年度方法／域／方向 |
+| Features / 特征与滤波 | [`derive_cube`](cube_derivatives.md) | `s1grits-analysis` | 无表单 | 已有实体、新输出；操作组合须满足 CLI 约束 |
+| Monthly derivative / 派生月产品 | `derive_cube --monthly` | `s1grits-analysis` | 无表单 | 明确单轨 scenes 父代；已有月产品不能当 scenes 重合成 |
+| Interpolation / 时间插值 | [`derive_cube --interpolation`](temporal_interpolation.md) | `s1grits-analysis` | 无表单 | 单独操作；显式计算域、最大间隔；不外推，不把插值当新观测 |
+| Virtual selection/features / 虚拟选择与特征 | [`view create`](cube_views.md) | `s1grits-analysis` | 无表单 | 时间／窗口及 VV/VH/Ratio/RVI；仅保存定义，依赖父数据 |
+| Materialize / 显式物化 | `view materialize` | `s1grits-analysis` | 无表单 | 单独操作，写新实体；无隐式物化 |
+| Multi-track monthly / 多轨月组合 | [`view multitrack`](multitrack_monthly.md) | `s1grits-analysis` | 无表单 | 同格网／方向及统计范围兼容的单轨派生月实体；贡献轨道数不同于 n_obs |
+| Local LandTrendr | [`analyze_segments`, `analyze_segments_batch`](segmentation.md) | `s1grits-analysis` | 无表单 | 实验 LT-rs 0.4.0；明确年度方法／域／方向 |
 | Public CUSUM | [`analyze_cusum`](cusum.md) | `s1grits-analysis` | 不开放 | 分发适配器与说明；用户另装 nrt，保持实验状态；不捆绑后端 |
 | Local CCDC | 尚无本地实现 | 明确不可用 | 不开放 | 不将其他算法改名为 CCDC |
 | GEE segmentation | 显式 `--backend earthengine` 的单点入口 | 需要明确远程执行授权 | 不开放 | 不因本地缺依赖自动发送数据至 GEE；批次入口仅本地 |
-| Inter-tile grid mosaic / 邻格镶嵌 | [`mosaic_grid`](grid_mosaic.md) | 按同一 CLI／指南执行 | 暂缓接入 | 明确有序 COG、目标网格；同月或同次获取；精确最近邻，逐波段首有效 |
+| Inter-tile grid mosaic / 邻格镶嵌 | [`mosaic_grid`](grid_mosaic.md) | 按同一 CLI／指南执行 | 无表单 | 明确有序 COG、目标网格；同月或同次获取；精确最近邻，逐波段首有效 |
 | Legacy mosaic / 旧镶嵌入口 | `mosaic`, `mosaic_scenes` | 按匹配版本帮助执行 | 无独立表单 | 不能将旧入口的选择规则当成 `mosaic_grid` 的规则 |
 
 Intra-pass mosaicking, multi-track monthly combination and inter-tile grid mosaicking
 are different operations. Their valid inputs, missing-data rules and provenance are
 not interchangeable. The [Web guide](webapp.md) describes form-level limits; CLI-only
-capabilities remain CLI-only. The [backend assessment](local_backends.md) records
+capabilities remain CLI-only. The [backend guide](local_backends.md) records
 experimental and unavailable implementations without implying scientific equivalence.
 
 ## Older catalogs / 旧 Catalog 的接入
@@ -118,7 +117,7 @@ Keep the production YAML or the exact CLI/API arguments, selected item IDs,
 any point/input-list files, and execution logs. Preserve native `derivation.json`,
 registered view definitions, analysis/batch receipts or mosaic `.vrt.json` / `.tif.json`,
 including their source references and VRT dependencies. Existing Web task records
-follow the retained [Web guide](webapp.md); new tool-job forms are deferred.
+follow the [Web guide](webapp.md).
 
 生产可在核对兼容性后使用同一 YAML 续跑。派生／视图／分析／镶嵌不支持在已存在的
 输出上自动续写；重放时修改为新的独立目标路径，保留同一输入和科学参数。按参数列表
@@ -128,11 +127,6 @@ Check values, masks, coordinates, parent identity and scientific signature. Inde
 outputs may have different generation IDs, paths and timestamps. Partial or failed batches,
 insufficient observations and no fit are distinct from zero change. A Catalog row count
 does not establish per-pixel temporal coverage.
-
-Only local small-sample and offline integration checks are claimed here. The public Web
-does not add continental scheduling or prove temporal detection accuracy. Remote CI,
-online download and GEE execution require separate evidence; they are not implied by a
-successful local page or command.
 
 <a id="repository-layout"></a>
 

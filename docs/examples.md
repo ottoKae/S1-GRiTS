@@ -2,7 +2,7 @@
 
 # Examples: read, derive and inspect a Cube
 
-This walkthrough uses a four-date, 4x5-pixel synthetic Cube. It runs locally, with no imagery download. Install the candidate checkout using the [installation guide](installation.md), then run commands from the repository root. Run the Python blocks in order in one Python session or notebook.
+This walkthrough uses a four-date, 4x5-pixel synthetic Cube. It runs locally, with no imagery download. Install the repository checkout using the [installation guide](installation.md), then run commands from the repository root. Run the Python blocks in order in one Python session or notebook.
 
 ## 1. Create the input
 

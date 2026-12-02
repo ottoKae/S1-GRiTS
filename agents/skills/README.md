@@ -1,8 +1,7 @@
 # S1-GRiTS Agent skills / Agent 使用入口
 
-These files accompany the S1-GRiTS **4.0.0 candidate**. They are available in this
-checkout and the source distribution, separately from the Python wheel. A source
-version does not mean that version has already been published to PyPI.
+These files accompany S1-GRiTS **4.0.0**. They are available in this
+checkout and the source distribution, separately from the Python wheel.
 
 | Task / 任务 | Entry / 入口 |
 | --- | --- |
@@ -25,7 +24,6 @@ These files do not install Python dependencies or modify Agent settings.
 
 先核对解释器、实际导入位置与所需命令 `--help`。生产 YAML 保存配置；skill 组织
 已有 CLI/Python 调用。完整流程见[Agent 指南](../../docs/agent_workflows_ZH.md)。
-已使用规范源的本工作区无需再次安装这些发布副本。
 
 ## Maintain / 维护
 
@@ -43,5 +41,4 @@ python tools/export_agent_skills.py --source-root /path/to/workspace/.agents/ski
 ```
 
 Commit the exports and manifest together. The exporter copies only these two
-skills and leaves other files in this directory alone. Release staging is not an
-additional editable source. There are no domain-specific application skills here.
+skills and leaves other files in this directory alone.

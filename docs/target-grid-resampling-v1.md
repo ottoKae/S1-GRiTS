@@ -1,6 +1,6 @@
-# S1-GRiTS 目标格网与插值规范 v1
+# S1-GRiTS 目标格网与重采样
 
-## 1. 决策摘要
+## 1. 目标分辨率与默认方法
 
 S1-GRiTS 生产格网只允许 `30 m` 和 `10 m` 两种目标分辨率：
 
@@ -26,8 +26,6 @@ S1-GRiTS 生产格网只允许 `30 m` 和 `10 m` 两种目标分辨率：
   需要统一映射语义时，应在独立输出目录重新生成受影响的跨格网产品。
   这属于精度与可复现性修正，不是运行速度优化；精确变换可能增加计算开销。
 
-验证使用独立的 pyproj 像元中心反算，覆盖五个数值入口，以及实际 scenes/monthly
-Zarr 写出。回归数据由测试生成，不随 Python 包分发论文手稿或研究影像。
 参见 [GDAL 坐标近似说明](https://gdal.org/en/stable/programs/gdalwarp.html#approximate-transformation)
 和 [Rasterio 1.4.4 更新记录](https://github.com/rasterio/rasterio/blob/1.4.4/CHANGES.txt)。
 
@@ -93,17 +91,3 @@ Scenes、smonthly 和 static Zarr 根属性写入：
 因此不同分辨率或插值语义不会被 Catalog/Resolver 当成同一处理变体。
 格网本身仍由 CRS、shape、仿射变换和坐标计算 `grid_id`；Catalog 的
 `resolution_x`、`resolution_y` 可用于快速筛选 10/30 米产品。
-
-## 6. 数值验收规范
-
-发布门禁至少包括：
-
-1. `target_resolution` 为 20 等非白名单值时，YAML CLI 与 Web API 都拒绝。
-2. 30 米 `auto` 解析为最近邻，并保持现有回归测试结果。
-3. 10 米 `auto` 解析为双线性，输出存在源像元之间的连续中间值。
-4. NoData 哨兵不出现在有效输出中，也不参与有效像元插值。
-5. 输出 transform 的像元尺寸严格为 10 或 30 米，x/y 坐标与 Zarr shape
-   一致，Catalog `grid_id` 可复算。
-6. `ls_map` 输出只包含合法类别/NoData，不出现双线性产生的小数类别。
-7. 10 米小样与 30 米基线做统计对照：均值、分位数和有效覆盖率差异需被
-   记录；不得将视觉更平滑解释为新增空间信息。

@@ -1,9 +1,8 @@
 # Map displays, Q1 spatial figures and Table 2
 
-These routes were checked on 30 November and 2 December 2026 in separate
-working directories. They render retained inputs, recompute the original case
-from monthly arrays and summarize archived product identities; they do not
-rerun SAR production.
+These commands render retained inputs, recompute the original case from
+monthly arrays and summarize archived product identities. Verification
+scope is listed in [Reproduction status](REPRODUCTION_AUDIT.md).
 
 ## Inputs and environment
 
@@ -13,10 +12,9 @@ Use the current `manuscript_analysis_review1/` code tree and extract
 `experiments/` directory must sit beside `src/` and `tooling/`.
 
 **Table 2, Figure 3, the Q1 spatial figures and the Figure 9 case have public-input routes.**
-Figures 5 and 6 additionally use an overview bundle prepared for publication;
-that bundle is still unpublished. Figure 2 uses local inputs described below. The historical
-`S1GRiTS_display_replay_inputs_20261130.zip` is a local audit bundle, not a
-public download. [Input sources](MAP_INPUT_SOURCES.md) lists provider references
+Figures 5 and 6 additionally use an overview bundle that is not publicly
+supplied. Figure 2 uses local inputs described below.
+[Input sources](MAP_INPUT_SOURCES.md) lists provider references
 and unresolved acquisition details.
 
 Run commands from the analysis directory. The tested map display environment is
@@ -26,13 +24,9 @@ Python 3.14.2 on Windows, with Arial available for Figure 9:
 python -m pip install -r requirements-maps.txt
 ```
 
-On 2 December, the map and Q1 requirements were installed into separate, fresh
-Python 3.14.2 virtual environments on Windows without system site-packages.
-Both passed `pip check` and real imports; the map environment also reproduced
-Figure 9 at 144 dpi and Table 2 byte for byte. The fresh Q1 check covered entry
-import and `--help`, not another full spatial rendering. Other operating systems
-have not been tested for these plotting environments. Table 2 uses only the
-Python standard library.
+Keep map and Q1 dependencies in separate environments. These plotting
+environments were verified on Windows; other operating systems have not been
+tested. Table 2 uses only the Python standard library.
 
 ## Table 2: archived coverage counts
 
@@ -78,9 +72,7 @@ and new receipts. Use new output directories, as required by this renderer.
 Both summaries match the adopted summaries within absolute/relative tolerance
 `1e-12`; layout, masks and display-support receipt fields match. With the tested
 Python 3.14.2 / Windows environment and Matplotlib 3.11.0, all three PDFs are
-pixel-identical to the adopted figures at 144 dpi. No plotting formula or
-scientific array was changed. An earlier 3.10.8 replay had rendering differences;
-the Q1 dependency file records the version that removed them.
+pixel-identical to the adopted figures at 144 dpi.
 
 ## Figure 3: public geometry inputs
 
@@ -94,17 +86,15 @@ python src/figure3_burst_geometry.py --grid-data ../src/s1grits/data --out repro
 The three grid Parquet files in `src/s1grits/data/` match the adopted input
 hashes. The remaining inputs are the source ZIP's Ecuador boundary, Natural
 Earth context, and warp experiment's product identities and CRS headers.
-The renderer now draws the upper panels using the original five locator points
+The renderer draws the upper panels using the original five locator points
 and font settings recorded in `maps/figure3_reference.json`; it does not need
 the author's upper-panel PDF or original notebook. Its four footprint-count
 arrays and four tile masks are checked against hashes extracted from the
 adopted arrays, independently of the new render. `--upper-pdf PATH` remains
 available to reuse a supplied upper panel.
 
-On 2 December, a separate directory containing only these public inputs and
-the current code produced the complete adopted figure pixel for pixel at
-144 dpi in the map environment. The adopted PDF was used only for the final
-comparison. Output: `Figure3_burst_geometry.pdf`, PNG previews, lower-panel
+Public-input replay reproduced the complete adopted figure pixel for pixel
+at 144 dpi in the map environment. Output: `Figure3_burst_geometry.pdf`, PNG previews, lower-panel
 SVG, numerical arrays and `figure_receipt.json`.
 
 ## Figure 2: additional local inputs required
@@ -122,9 +112,9 @@ two-tile reference subset does not replace the full-country map layers.
 
 ## Figures 5 and 6: overview-bundle route
 
-This route was tested with the **unpublished map publication candidate** and
-the existing public source-data archive. It is ready for local replay when the
-candidate files are available, but is not yet a complete public download route.
+This route requires **overview inputs that are not publicly supplied**, plus
+the public source-data archive. It can be run when those inputs are available
+locally, but is not a complete public download route.
 Put `overview_inventory.csv`, `map_source_data.zip` and the required overview
 TIFFs together in `inputs/overviews/`. The inventory retains its historical
 Figure 10 label for the seven regions, now Figure 6.
@@ -165,8 +155,8 @@ route converts the seven adopted RGBA overviews at their retained dimensions;
 these are display colours, not backscatter measurements. Historical Henan and
 Terneysky panels remain the adopted versions.
 
-The 2 December integration replay produced the complete Figure 6 pixel for
-pixel at 144 dpi. Figure 5 map panels also match; its 6,722 statistical rows
+The complete Figure 6 was reproduced pixel for pixel at 144 dpi.
+Figure 5 map panels also match; its 6,722 statistical rows
 agree within `1e-12` after normalizing `Alpine vegetation` to the display label
 `Alpine plant`. The complete Figure 5 retains small differences confined to its four curve
 legends (4,376 pixels at 144 dpi) and is not claimed to be pixel-identical.
@@ -200,17 +190,13 @@ implementation. It writes `reference_member_summary.csv` (four rows),
 `class_support_summary.csv` (18 rows), `case/case_summary.csv` (three series),
 `case/case_metrics.json` and `acceptance.json`.
 
-On 2 December, all 64 blocks passed using retained files whose bytes matched
-the public manifest. The reference and case CSV values matched the original
-adopted tables after parsing; all support counts matched exactly, including
-367,932 spatial pixels over 2017–2025. Paired-change metrics passed absolute
-and relative tolerance `1e-11`. A preceding 6,715-pixel block check also matched
-all 15 retained annual arrays exactly, including NaNs.
+All 64 blocks were verified against the public manifest. Reference and case
+CSV values match the adopted tables after parsing, and support counts match
+exactly, including 367,932 spatial pixels over 2017–2025. Paired-change metrics
+agree within absolute and relative tolerance `1e-11`.
 
-This validates the original case from monthly arrays. The run did not download
-original SAR or repeat the earlier extraction, and it introduces no new Q2
-scientific version. Three small tests also cover annual values, support-table
-columns and the public manifest's UTF-8 BOM.
+This validates the original case from monthly arrays; it does not repeat
+the original SAR extraction.
 
 The earlier retained-summary command remains available when the local
 `experiments/q2-reference-scale-20261129/results/reference_member_summary.csv`

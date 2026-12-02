@@ -10,9 +10,8 @@ S1-GRiTS 的计算由同一套 CLI／Python 实现执行。Agent 负责理解任
 | 使用已有 Cube 做派生或分析 | CLI/API 参数及操作生成的合同／收据 | `s1grits-analysis` | `derive_cube`、分析命令与 Python API |
 | 保存计算定义、按需读取或物化 | 已登记的视图 JSON | `s1grits-analysis` | `view create/multitrack/materialize` 与 Resolver |
 
-YAML 继续服务生产配置；分析命令参数和视图 JSON 已有各自语义，不需要统一改成另一个分析 YAML 引擎。
-本次保留既有中文 Web，新增工具表单及双语控制台在 `feature/web-console-v4` 后续交付。新增能力通过 CLI／Python 调用并保存参数、命令和原生回执；Agent 不需要操纵 Web 才能使用已有 Cube。
-两类 skill 都是通用数据工作流，不包含林业应用或私有研究检测器。
+YAML 保存生产配置，分析参数描述具体操作，视图 JSON 保存可重复使用的计算定义。
+派生和分析工具通过 CLI／Python 调用，保存参数、命令和原生回执。Web 支持的操作见[Web 指南](webapp.md)。
 
 ## 新用户从哪里开始
 
@@ -62,11 +61,11 @@ python -m s1grits catalog inspect --output-dir /data/output
 
 本仓库和源码包的 [`agents/skills/`](../agents/skills/README.md) 提供由规范源生成的发布副本，版本与 SHA-256 记录在 [manifest.json](../agents/skills/manifest.json)。Python wheel 不安装 skills，也不修改 Agent 配置。
 
-公开用户现阶段可以：
+可以选择以下使用方式：
 
 - 取得与软件匹配的仓库或源码包，显式让 Agent 读取 `agents/skills/s1grits-cube/SKILL.md` 或 `agents/skills/s1grits-analysis/SKILL.md`。若需要自动发现，按所用 Agent 的配置登记该路径。
 - 也可让 Agent 读取本文、[入口支持矩阵](entry_points.md)和当前命令 `--help`，执行相同任务。
-- 直接使用 CLI／Python；已有 Cube 从[小样本教程](getting_started_existing_cube_ZH.md)开始。既有 Web 的范围见[Web 指南](webapp.md)，不包含本次新增工具表单。
+- 直接使用 CLI／Python；已有 Cube 从[小样本教程](getting_started_existing_cube_ZH.md)开始。
 - 数据交接任务可直接指定本仓库的 [s1-data-handoff](../agents/skills/s1-data-handoff/SKILL.md)；它链接到同一公开交接指南，自动发现取决于 Agent 配置。
 
 本文和两类通用 skill 对应 V4.0.0 功能。执行前核对 `python -m s1grits --version`、`s1grits.__file__` 和所需子命令帮助；V3 安装不因能读取 skill 就具备 V4 功能。发布副本的生成与维护方法见 [skills 维护说明](../agents/skills/README.md#maintain--维护)。

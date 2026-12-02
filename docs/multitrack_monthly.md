@@ -2,11 +2,11 @@
 
 这是读取已有单轨月产品的可选工具，不进入默认生产链，也不改变 burst 单景镶嵌。
 结果是一个具有独立处理身份的多轨月产品，可先登记为虚拟视图，再显式保存为实体 Zarr。
-使用候选代码安装已有的 `views` extra：`pip install -e ".[views]"`。
+从仓库源码安装 `views` 可选依赖：`pip install -e ".[views]"`。
 
 ## 输入
 
-首版接收 `derive_cube(..., monthly="mean"/"median")` 生成的实体月产品。
+输入为 `derive_cube(..., monthly="mean"/"median")` 生成的实体月产品。
 每个轨道只选一个实例的一个 item ID；该 item 引用整个 store/group，不是只选该目录行的月份。
 至少两轨，父产品必须同 tile、方向、格网和可核对的处理阶段。显式列出的顺序保留在身份中。
 不同路径或不同 catalog 行引用同一 store/group，不能作为两份独立输入。

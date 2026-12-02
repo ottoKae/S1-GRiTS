@@ -6,7 +6,7 @@ and pixel window. It does not download data, reproject, filter or composite it.
 The existing production configuration and defaults are unchanged.
 
 This optional capability uses Dask, already used by the Cube analysis code. From
-the candidate checkout, install the declared extra with:
+the repository checkout, install the declared extra with:
 
 ```bash
 python -m pip install -e ".[views]"

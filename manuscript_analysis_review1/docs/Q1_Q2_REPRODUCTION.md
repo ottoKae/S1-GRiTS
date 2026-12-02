@@ -1,10 +1,10 @@
 # Q1、Q2 与 Figure 5 数据复现
 
-更新说明：2026-11-29 手稿 Figure 9 已改为四面板热图，使用与归档 v10 点图相同的冻结数值。当前目录已纳入热图与案例汇总入口。热图使用已有 Zenodo source-data ZIP 中的冻结 CSV；原案例从已公开月度数组复算的路线于 2026-12-02 通过实跑验收，不需要新的 Q2 数据包或 Zenodo 版本。
+Figure 9 为四面板热图，使用与归档 v10 点图相同的冻结数值。热图读取已公开 source-data ZIP 中的 CSV；配套案例从已公开月度数组复算。
 
 当前图表编号与公开附件快速入口见 [Paper reproduction](PAPER_REPRODUCTION.md)。截至 2026-11-29，Q1 空间图对应 Figures 7/8，Q2 对应 Figure 9，22 行统计表对应 Table 3；历史脚本及输出文件名保持不变。
 
-本说明对应当前稿件的 Q1 轨道/获取几何与 burst 融合实验、Q2 小八类轨道组织实验，以及 Figure 5 八类原生时序。Q2 入稿版本是 **2026-11-29 四面板热图（ppt_layout_v8）**。未采用的 LOYO–几何补充探索、早期 Q2 G−B/U/J/S 实验及旧版制图不属于本次选择。
+本说明对应 Q1 轨道/获取几何与 burst 融合实验、Q2 八类轨道组织实验，以及 Figure 5 八类原生时序。Figure 9 使用 **四面板热图（ppt_layout_v8）**。
 
 代码、配置和必要测试放在公开仓库 `manuscript_analysis_review1/`；结果、源表、固定样点、掩膜、数值数组和身份/验收记录放在独立 Zenodo 数据包。将数据包中的 `experiments/` 解压到 `manuscript_analysis_review1/experiments/`，与代码保持同一相对目录树。以下命令均从 `manuscript_analysis_review1/` 执行。使用新建的 `reproduced/` 存放复现输出，不覆盖已验收材料。
 
@@ -55,7 +55,7 @@ Figure 5 e–h 均为 ASC track 18；Alpine plant 来自 17MQV，其余七类来
 | Native forest | `experiments/figure5-eight-classes-20261125/17MPU/results/` |
 | Alpine plant | `experiments/figure5-eight-classes-20261125/17MQV/results/` |
 
-每批保留 `crop_date_statistics.csv`、`events.csv`、`annual_support.csv`、提取与独立核验记录，以及 `sample_power_and_sources.npz`、`selected_products.json`、`source_usage.csv`。固定像元名单位于各批 `inputs/`，第一批直接位于 `native_series/`。后三批原本只回传汇总，本次补回其数值样本和来源清单并核对 SHA256。
+每批保留 `crop_date_statistics.csv`、`events.csv`、`annual_support.csv`、提取与独立核验记录，以及 `sample_power_and_sources.npz`、`selected_products.json`、`source_usage.csv`。固定像元名单位于各批 `inputs/`，第一批直接位于 `native_series/`。
 
 离线生成最终八类四面板曲线：
 
@@ -65,7 +65,7 @@ python src/figure5_crop_timeseries.py --out reproduced/figure5_curves --extra-se
 
 脚本核对提取验收和输入表哈希，输出合并源表、曲线图和新收据。原定稿的 184 mm 布局、类别分组、轨道核验与最后图例设置保留在 `experiments/figure5-eight-classes-20261125/layout_2x2_w184/` 和 `experiments/figure5-legends-20261126/verification.json`。
 
-Figure 5 a–d 使用已公开的 Ecuador component 与尚未发布的南美洲概览候选材料，不重复装入 Q1/Q2 数值包。新增 `tooling/prepare_map_replay.py --overviews inputs/overviews --figure 5` 从原 300 m TIFF 和边界恢复南美洲 PNG，并核对文件哈希。南美洲概览需在独立 Matplotlib 3.11.0 环境生成；完整拼版使用 `requirements-maps.txt` 的 3.10.8 环境，具体准备步骤见 [Display replay](DISPLAY_REPLAY.md#figures-5-and-6-overview-bundle-route)。2026-12-02 已确认南美洲 PNG 与采用图逐字节一致，Ecuador PNG 也与公开附件中的成员一致；完整图的差异仅位于四个曲线图例。历史 Ecuador 制图脚本的来源及 SHA256 保存在 `maps/ecuador/source_provenance.json`；拼版无需读取该历史脚本。原执行收据保持不变，新的拼版收据记录本次实际输入。输入准备好后运行：
+Figure 5 a–d 需要已公开的 Ecuador component 与未公开的南美洲概览输入。`tooling/prepare_map_replay.py --overviews inputs/overviews --figure 5` 从原 300 m TIFF 和边界恢复南美洲 PNG，并核对哈希。概览生成使用独立 Matplotlib 3.11.0 环境；完整拼版使用 `requirements-maps.txt` 的 3.10.8 环境。准备步骤见 [Display replay](DISPLAY_REPLAY.md#figures-5-and-6-overview-bundle-route)，验证范围见[复现状态](REPRODUCTION_AUDIT.md)。历史 Ecuador 制图脚本的来源及 SHA256 保存在 `maps/ecuador/source_provenance.json`。输入准备好后运行：
 
 ```bash
 python src/figure5_product_layout.py --out reproduced/figure5_full --coastline-scale 110m --crop-dir reproduced/figure5_curves --source-component /path/to/component_01_Ecuador_mainland_DESC_2026Jan
@@ -112,9 +112,9 @@ python src/explore_q1_fusion.py --input experiments/explore-q1-fusion-20261124/i
 
 ## Q1：Figures 7、8 及补充空间图
 
-推荐使用新增加的可选 `--replay-root .` 路线；[完整命令与验收结果](DISPLAY_REPLAY.md) 已提供。2026-11-30 从公开 source-data ZIP 在独立目录跑通两条命令，生成三幅图；原收据与数组哈希检查保持启用，两份数值摘要和显示支持一致。随后使用 `requirements-q1-figures.txt` 对应的 Matplotlib 3.11.0 补测，三幅 PDF 在 144 dpi 下均与采用图逐像素一致。下面保留历史 Linux 部署方式供追溯。
+使用 `--replay-root .` 从公开 source-data ZIP 重绘三幅空间图；[完整命令](DISPLAY_REPLAY.md) 使用 `requirements-q1-figures.txt` 对应的 Matplotlib 3.11.0，保留原收据与数组哈希检查。三幅 PDF 在该环境下与采用图在 144 dpi 下逐像素一致。下面保留历史 Linux 部署方式供使用原执行入口的读者参考。
 
-本次从远端补回了实际渲染数组：11 组 VV 的 `abs_mean_diff`、`mean_abs_diff`、`loyo_mean_gain`，对应 `SD_delta`、两个瓦片 DEM、逐轨 LIA/ANF/valid、几何分箱表和最终块收据。它们是冻结统计的显示输入，不是重新推理生成的结果。取回后逐文件核对远端 SHA256；大体量原始 burst 与全体像元计算 NPZ 没有重复打包。
+显示输入包括 11 组 VV 的 `abs_mean_diff`、`mean_abs_diff`、`loyo_mean_gain`，对应 `SD_delta`、两个瓦片 DEM、逐轨 LIA/ANF/valid、几何分箱表和最终块收据；它们来自冻结统计。原始 burst 与全体像元计算 NPZ 不在此显示输入包中。
 
 原绘图脚本保留绝对 Linux 身份路径及收据哈希。为了使用原脚本而不改写验收证据，可在独立 Linux 环境中把下列数据目录只读绑定到原路径：
 
@@ -140,4 +140,4 @@ python experiments/q1-figures-split-20261123/code/q1_figure7_combined_vv.py --mp
 
 本包提供已用产品 ID、处理版本、获取时间、轨道、样点、掩膜、配对和源文件校验身份。重新获取原始 RTC 后，应先匹配这些身份并恢复 native CRS/网格，再用已提供的 native 计算脚本生成新运行目录。当前公共产品目录可能已新增处理版本，因此“相同地点与月份重新查询”不保证与冻结实验相同。
 
-绘图输入、源表、元数据及回传数值数组均可独立检查；已归档的原验收记录证明其当时的执行范围。本次归档不声称重新下载全部影像或重新执行全瓦片科学实验。数据包的发布状态、DOI 和最终文件 SHA256 以总发布清单为准。
+绘图输入、源表、元数据及数值数组可独立检查。公开输入验证覆盖已列出的重绘与统计复算，尚未验证从原始影像重新执行全部瓦片实验。数据包、DOI 和文件 SHA256 见[发布清单](../DATA_RELEASES.md)。

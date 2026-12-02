@@ -8,8 +8,8 @@ Numbers follow the revised manuscript on 29 November 2026. Historical filenames
 are unchanged: `Figure6_17MPU` is current Figure 7, `Figure7_17MQV` is current
 Figure 8, and the `table4` validator checks current Table 3.
 
-The [figure/table audit](REPRODUCTION_AUDIT.md), updated on 2 December, records
-the starting inputs and result for each item. Public-input routes cover Figure 3,
+The [reproduction status](REPRODUCTION_AUDIT.md) records the starting inputs
+and verified result for each item. Public-input routes cover Figure 3,
 Figure 5 e–h, all three Q1 spatial figures, Table 2, Q1 point fusion and retained
 event summaries, the Figure 9 case from monthly arrays, and Supplementary Table 2.
 [Display replay](DISPLAY_REPLAY.md)
@@ -19,9 +19,8 @@ and the unpublished Figure 5/6 overview candidate.
 Figure 9 uses the four-panel heatmap adopted on 29 November 2026, with the
 same frozen display CSV as the archived v10 dot plot. This directory includes
 the final `ppt_layout_v8` renderer, its helper and the case-summary script.
-The heatmap uses the existing public source-data ZIP; no new Q2 data release
-is required. The separate case can now be recomputed from the existing public
-monthly arrays, as described below.
+The heatmap uses the published source-data ZIP. The separate case is
+recomputed from the published monthly arrays, as described below.
 
 ## Download and extract
 
@@ -75,7 +74,7 @@ cd manuscript_analysis_review1
 ```
 
 The repository also provides these pins in `requirements-quickstart.txt`.
-That new file is not inside the frozen Zenodo code ZIP, so the explicit command
+That file is not inside the frozen Zenodo code ZIP, so the explicit command
 above works with the public snapshot alone. Installing `s1grits` is unnecessary
 for these checks and does not install all paper plotting dependencies.
 
@@ -132,6 +131,10 @@ matches the archived bytes. No private TeX or performance rerun is required.
 
 ## Complete figure and table index
 
+Run analysis commands from `manuscript_analysis_review1/`. Input directories
+and relocation options are documented in [Paths and inputs](PATHS_AND_INPUTS.md).
+Figures 1 and 4 are authored PowerPoint diagrams; their sources remain private.
+
 **C** = code ZIP, **S** = manuscript source-data ZIP, **R** = Ecuador reference
 materials ZIP, all from record 24622165. Record links and exact numerical part
 names are in [Published components](../DATA_RELEASES.md).
@@ -141,9 +144,9 @@ names are in [Published components](../DATA_RELEASES.md).
 | Figures 1, 4 | Author PowerPoint sources, outside verified C | PowerPoint export | Workflow diagrams; no public scripted entry yet |
 | Figure 2 | S + local display inputs (not publicly supplied) | `src/plot_figure2_crop_types.py --display-vectors inputs/maps/study_display.gpkg`; [full command](DISPLAY_REPLAY.md) | Replayed: 12 exact-round-trip geometry layers; adopted PDF pixel-identical at 144 dpi |
 | Figure 3 | S + repository grid Parquet files and current renderer | `python src/figure3_burst_geometry.py --grid-data ../src/s1grits/data --out reproduced/figure3`; map environment | Public-input replay: eight frozen geometry-array checks pass; complete adopted PDF pixel-identical at 144 dpi |
-| Figure 5 e–h | C + S | `python src/figure5_crop_timeseries.py --out reproduced/figure5_curves --extra-series experiments/figure5-layout-20261123/annual_crops_20261125/results --natural-series experiments/figure5-eight-classes-20261125 --split-classes` | Replayed on 30 November: eight classes, 6,722 statistics rows and PDF/PNG/SVG |
-| Figure 5 complete | S + public Ecuador component + unpublished map overview candidate | `tooling/prepare_map_replay.py --figure 5`, then `src/figure5_product_layout.py`; [commands and environments](DISPLAY_REPLAY.md#figures-5-and-6-overview-bundle-route) | Candidate replay: South America PNG and Ecuador panel byte-identical; 6,722 statistics rows agree; full layout has curve-legend differences |
-| Figure 6 | S + unpublished map overview candidate | `tooling/prepare_map_replay.py --figure 6`, then seven-region renderer; [commands](DISPLAY_REPLAY.md#figures-5-and-6-overview-bundle-route) | Candidate replay: seven original RGBA overviews restored; complete adopted PDF pixel-identical at 144 dpi; overview publication pending |
+| Figure 5 e–h | C + S | `python src/figure5_crop_timeseries.py --out reproduced/figure5_curves --extra-series experiments/figure5-layout-20261123/annual_crops_20261125/results --natural-series experiments/figure5-eight-classes-20261125 --split-classes` | Replayed: eight classes, 6,722 statistics rows and PDF/PNG/SVG |
+| Figure 5 complete | S + public Ecuador component + unpublished map overview candidate | `tooling/prepare_map_replay.py --figure 5`, then `src/figure5_product_layout.py`; [commands and environments](DISPLAY_REPLAY.md#figures-5-and-6-overview-bundle-route) | Replay with unpublished overview inputs: South America PNG and Ecuador panel byte-identical; 6,722 statistics rows agree; full layout has curve-legend differences |
+| Figure 6 | S + unpublished map overview candidate | `tooling/prepare_map_replay.py --figure 6`, then seven-region renderer; [commands](DISPLAY_REPLAY.md#figures-5-and-6-overview-bundle-route) | Replay with unpublished overview inputs: seven original RGBA overviews restored; complete adopted PDF pixel-identical at 144 dpi; overview inputs not publicly supplied |
 | Figures 7, 8; Supplementary Figure 1 | S + current repository code | Q1 renderer with `--replay-root .`; [full commands](DISPLAY_REPLAY.md) | Public-input rendering passed; source/hash checks active; all three PDFs pixel-identical at 144 dpi using the tested Q1 environment (Matplotlib 3.11.0) |
 | Archived Q2 v10 | C + S | `experiments/q2-dotplot-compact-20261127/v10/q2_track_organization_dotplot_v10.py` | Historical dot plot |
 | Current Figure 9 | S + latest renderer and helper in this directory | Heatmap command above | Four-panel PDF/PNG/SVG; 108 values and 12 missing cells |
@@ -159,17 +162,13 @@ names are in [Published components](../DATA_RELEASES.md).
 The map/analysis plotting scripts additionally use SciPy, Rasterio, GeoPandas,
 PyArrow, PyMuPDF (`fitz`), Pillow, PyProj, Shapely, Pyogrio, Affine, Bottleneck and
 Zarr. Use each frozen environment for full experimental reruns. The display versions are supplied in `requirements-maps.txt`.
-On 2 December, both that file and `requirements-q1-figures.txt` installed in separate,
-fresh Python 3.14.2 environments on Windows; `pip check` and real module imports passed.
-The fresh map environment reproduced Figure 9 at 144 dpi and Table 2 byte for byte.
-The fresh Q1 environment passed entry import and `--help`; the earlier full Q1
-render check remains a separate result. Q1 uses Matplotlib 3.11.0 to match its
-adopted rendering. South America overview preparation also uses 3.11.0 in a
-separate environment; Figure 5/6 layout rendering uses the map environment on
-3.10.8. The quickstart environment
-also passed the Figure 5 curve and Supplementary Table 2 replay; the Table 5
-event-array replay used the existing Python 3.12 analysis environment. Local
-author-input redraws are not public-only tests.
+Use `requirements-q1-figures.txt` (Matplotlib 3.11.0) for the adopted Q1
+rendering. South America overview preparation also needs 3.11.0 in a separate
+environment; Figure 5/6 layouts use `requirements-maps.txt` (3.10.8). The
+verified plotting environments are Windows / Python 3.14.2; the Figure 9 case
+computation uses the Linux environment specified in [Display replay](DISPLAY_REPLAY.md).
+Local-input map redraws and public-input reproduction have the separate scopes
+shown in the table.
 
 The frozen archive and later repository portability fixes are different code
 versions. Preserve both manifests; never replace historical execution hashes

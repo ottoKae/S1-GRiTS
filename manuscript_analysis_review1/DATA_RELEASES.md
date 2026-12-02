@@ -1,9 +1,7 @@
 # Published data and code
 
-Attachment names in all five records were rechecked on 2 December 2026.
-The science record's public README, checksums and source-data manifest were
-also downloaded and verified against its published sizes and MD5 checksums.
-Start with [Paper reproduction](docs/PAPER_REPRODUCTION.md).
+The records below contain the published data and frozen code. Start with
+[Paper reproduction](docs/PAPER_REPRODUCTION.md) for commands and expected outputs.
 
 | Component | DOI | Attachments |
 |---|---|---|
@@ -36,16 +34,13 @@ For current Figure 9, use this repository's final renderer with the frozen
 `experiments/q2-dotplot-compact-20261127/v10/q2_track_organization.csv` in the
 published source-data ZIP. No additional Q2 archive is required to redraw the heatmap.
 
-Local Q2 and map replay bundles are not downloads from these records. The
-retained Figure 9 case-reference table is not in the public manifest; the
-current replay entry regenerates it from the existing monthly arrays in
-17MQV parts 02–05. The 64-block run passed on 2 December, reproducing the
-original four reference rows, 18 support rows and three case rows. See
+The Figure 9 case-reference table is regenerated from published monthly
+arrays in 17MQV parts 02–05. Expected outputs are four reference rows,
+18 support rows and three case rows. See
 [Display replay](docs/DISPLAY_REPLAY.md#figure-9-case-summary).
 
-The Figure 5/6 overview bundle is still an unpublished map candidate. Its
-local preparation and replay are described in
+The Figure 5/6 overview bundle is not publicly supplied. Its required files
+and replay commands are described in
 [Display replay](docs/DISPLAY_REPLAY.md#figures-5-and-6-overview-bundle-route);
 Figure 2 source gaps are listed in [Input sources](docs/MAP_INPUT_SOURCES.md).
-Existing releases remain the scientific data reference; no new Q2 version
-is required for these routes.
+The published archives remain the scientific data reference.

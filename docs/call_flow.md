@@ -2,9 +2,8 @@
 
 This map describes the V4 implementation. Commands, defaults and support limits
 remain in [entry points](entry_points.md); this page identifies the code owners.
-The new tools use CLI/Python. The existing Chinese Web and its bounded job queue
-are retained; new Web integrations are deferred to `feature/web-console-v4`.
-This does not introduce a distributed scheduler or a second algorithm engine.
+Analysis tools use CLI/Python. The Chinese Web uses the production handlers
+through its local job queue; see the [Web guide](webapp.md) for available routes.
 
 ```mermaid
 flowchart TD
@@ -47,12 +46,8 @@ all new CLI handlers through Web. Python callers can invoke the analysis functio
 重新运行生产。派生和物化复用现有 block writer／回滚辅助函数，
 因此修改 writer 时应一起运行对应派生、视图与生产测试。
 
-新增工具的 Web 参数映射、预检查及结果读取保存在 `feature/web-console-v4`，
-本次候选不包含这些接入。修改科学参数时核对 CLI、Python 实现及原生 receipt；
-后续 Web 接入复用这些实现，不另建计算逻辑。
-
 Regression tests live in `tests/`; runtime modules do not import tests, tools
 or benchmarks. See [test/artifact placement](../tests/README.md). The practical
 cross-entry checks are `test_onboarding`, `test_skill_replay`,
 `test_multitrack_views`, `test_resolver_selection` and
-`test_workflow_scenes_monthly_only`. No new dispatcher or abstraction is needed.
+`test_workflow_scenes_monthly_only`.

@@ -88,9 +88,8 @@ mkdir s1grits-output
 s1grits serve --root s1grits-output --port 5556  # see docs/webapp.md
 ```
 
-V4.0.0 retains the existing Chinese Web interface. The bilingual console
-and new tool forms are deferred to `feature/web-console-v4`; use CLI/Python for
-the new V4 tools. See the [retained Web guide](webapp.md).
+V4.0.0 includes the Chinese Web interface for production and Catalog browsing.
+Use CLI/Python for the optional V4 analysis tools. See the [Web guide](webapp.md).
 
 #### Install all extras
 
