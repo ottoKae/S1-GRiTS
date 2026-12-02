@@ -1,6 +1,28 @@
-# S1-GRiTS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/logo-dark.png">
+    <img src="assets/logo/logo.png" width="200" alt="S1-GRiTS 标志">
+  </picture>
+</p>
 
-[English](README.md) | **简体中文**
+<p align="center">
+  <em>面向智能体直接调用的 Sentinel-1 遥感时空数据立方体。</em>
+  <br>
+  <em>每个像素来源可追溯，成像几何不丢失。</em>
+</p>
+<p align="center"><a href="README.md">English</a> | <strong>简体中文</strong></p>
+<p align="center">
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12"></a>
+  <a href="https://github.com/ottoKae/S1-GRiTS/releases/tag/v4.0.0"><img src="https://img.shields.io/badge/version-4.0.0-orange" alt="Version 4.0.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20NC-green" alt="License: PolyForm Noncommercial"></a>
+</p>
+<p align="center">
+  <a href="docs/installation.md"><img src="https://img.shields.io/badge/Windows-0078D4?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xIDFoMTB2MTBIMXptMTIgMGgxMHYxMEgxM3pNMSAxM2gxMHYxMEgxem0xMiAwaDEwdjEwSDEzeiIvPjwvc3ZnPg%3D%3D" alt="Windows"></a>
+  <a href="docs/installation.md"><img src="https://img.shields.io/badge/Linux-FCC624?logo=linux&amp;logoColor=black" alt="Linux"></a>
+  <a href="docs/installation.md"><img src="https://img.shields.io/badge/macOS-000000?logo=apple&amp;logoColor=white" alt="macOS"></a>
+</p>
+
+---
 
 把零散的 Sentinel-1 OPERA RTC burst 整理到统一的 MGRS 格网上，构建**可查询、可增量追加的 Zarr Data Cube**。一次建库，后续直接复用数据进行特征提取与时序分析。
 
