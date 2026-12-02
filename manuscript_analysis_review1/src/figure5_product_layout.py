@@ -34,7 +34,8 @@ def main(output, coastline_scale, crop_dir=RUN / 'crops', source_component=None)
     tile_receipt = json.loads((RUN / "mqv/tile_rgb_receipt.json").read_text())
     south_receipt = json.loads((SOUTH_MAP / "map_acceptance.json").read_text())
     south_png = SOUTH_MAP / "SouthAmerica_2026Q1_TVContrast.png"
-    south_review = json.loads((SOUTH_MAP / "visual_review.json").read_text(encoding="utf-8-sig"))
+    south_review_path = ROOT / 'maps/figure5_reference.json'
+    south_review = json.loads(south_review_path.read_text(encoding="utf-8"))
     assert south_receipt["passed"] and south_review["artifact_delivery_passed"]
     assert hashlib.sha256(south_png.read_bytes()).hexdigest() == south_review["image_sha256"]
     source_component = Path(source_component) if source_component is not None else Path(tile_receipt["source_component"])
@@ -232,7 +233,7 @@ with fitz.open(sys.argv[1]) as doc:
     doc[0].get_pixmap(dpi=int(sys.argv[3]), alpha=False).save(sys.argv[2])
 """, str(target), str(output / (target.stem + suffix + ".png")), str(dpi)], check=True)
     source_paths = [Path(__file__), original_map, south_png, SOUTH_MAP / "map_acceptance.json",
-                    SOUTH_MAP / "visual_review.json", boundary_path, coastline_path,
+                    south_review_path, boundary_path, coastline_path,
                     *tile_geometry_paths.values(),
                     ROOT / "maps/ecuador/source_provenance.json",
                     RUN / "mqv/tile_rgb_receipt.json", crop_dir / "Figure5_crop_timeseries.pdf",

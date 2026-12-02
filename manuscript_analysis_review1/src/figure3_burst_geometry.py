@@ -1,4 +1,4 @@
-"""Preview track outlines over the approved Figure 3 burst-count panels."""
+"""Reproduce Figure 3 from frozen grids, burst identities and locator metadata."""
 
 from pathlib import Path
 import hashlib
@@ -19,11 +19,10 @@ import pandas as pd
 from rasterio.enums import MergeAlg
 from rasterio.features import geometry_mask, rasterize
 from rasterio.transform import from_bounds
-from plot_burst_tiles_south_america import DATA, OUT as ORIGINAL, format_axes
+from plot_burst_tiles_south_america import DATA, OUT as ORIGINAL, REFERENCE, format_axes, main as draw_upper
 
 
 REVIEW = Path(os.environ.get('S1GRITS_REPLAY_ROOT', Path(__file__).resolve().parents[1]))
-APPROVED = REVIEW / "experiments/figure3-geometry-20261125/tile_extent_vertical_softblue"
 OUT = REVIEW / "experiments/figure3-track-overlay-20261126"
 WARP = REVIEW / "experiments/warp-integrity-20261124-a"
 PALETTE = ["#f2f2f2", "#B7D9EB", "#E69F00", "#009E73", "#CC79A7", "#D55E00"]
@@ -34,17 +33,26 @@ def main():
     global OUT
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=OUT)
+    parser.add_argument('--grid-data', type=Path, default=DATA, help='Directory containing the three frozen grid Parquet files')
+    parser.add_argument('--upper-pdf', type=Path, help='Reuse a supplied upper panel instead of redrawing it')
     args = parser.parse_args()
     OUT = args.out
     OUT.mkdir(parents=True, exist_ok=True)
-    upper_pdf = APPROVED / "upper/Figure-MA2-bursts-SouthAmerica-Ecuador.pdf"
+    reference = json.loads(REFERENCE.read_text(encoding='utf-8'))
+    upper_pdf = args.upper_pdf
+    if upper_pdf is None:
+        fonts = reference['upper']['font_sizes_pt']
+        draw_upper(output_dir=OUT / 'upper', font_size=fonts['general'],
+                   tile_label_size=fonts['tile_labels'], panel_label_size=fonts['panel_labels'],
+                   grid_data=args.grid_data)
+        upper_pdf = OUT / 'upper/Figure-MA2-bursts-SouthAmerica-Ecuador.pdf'
     original = fitz.open(upper_pdf)
     width = original[0].rect.width / MM
     panel_gap = 2.5
     panel_width = (width - 6.5 - 26 - 3 * panel_gap) / 4
     height = panel_width + 8.3
-    mgrs = gpd.read_parquet(DATA / "mgrs.parquet").set_index("mgrs_tile_id")
-    bursts = gpd.read_parquet(DATA / "jpl_burst_geo.parquet")
+    mgrs = gpd.read_parquet(args.grid_data / "mgrs.parquet").set_index("mgrs_tile_id")
+    bursts = gpd.read_parquet(args.grid_data / "jpl_burst_geo.parquet")
     frozen = json.loads((WARP / "inputs.json").read_text())
     headers = json.loads((WARP / "evidence/headers.json").read_text())
     members = []
@@ -109,8 +117,11 @@ def main():
         ax.xaxis.tick_bottom()
         ax.text(.035, .965, f"({letter})", transform=ax.transAxes, va="top", fontweight="bold", fontsize=12,
                 zorder=20, bbox={"facecolor": "white", "edgecolor": "none", "alpha": .9, "pad": 2})
-        assert np.array_equal(counts, np.load(APPROVED / f"{tile}_{letter}_geometric_count.npy"))
-        assert np.array_equal(inside, np.load(APPROVED / f"{tile}_{letter}_tile_mask.npy"))
+        # Compare against the adopted arrays, independently of this replay's outputs.
+        for kind, data in [('geometric_count', counts), ('tile_mask', inside)]:
+            expected = reference['lower_arrays'][f'{tile}_{letter}_{kind}']
+            assert list(data.shape) == expected['shape'] and str(data.dtype) == expected['dtype']
+            assert hashlib.sha256(data.tobytes(order='C')).hexdigest() == expected['array_sha256']
         np.save(OUT / f"{tile}_{letter}_geometric_count.npy", counts)
         np.save(OUT / f"{tile}_{letter}_tile_mask.npy", inside)
         values, frequencies = np.unique(counts[inside], return_counts=True)
@@ -159,12 +170,11 @@ with fitz.open(sys.argv[1]) as doc:
     doc[0].get_pixmap(dpi=int(sys.argv[3]),alpha=False).save(sys.argv[2])
 """, str(target), str(OUT / f"Figure3_burst_geometry{suffix}.png"), str(dpi)], check=True)
 
-    historical_source = Path(__file__).resolve().parents[1] / 'maps/burst_panel_source.json'
     sources_used = [Path(__file__), Path(__file__).parent / "plot_burst_tiles_south_america.py", upper_pdf,
-                    historical_source, DATA / "mgrs.parquet", DATA / "jpl_burst_geo.parquet",
+                    REFERENCE, args.grid_data / "mgrs.parquet", args.grid_data / "jpl_burst_geo.parquet",
                     ORIGINAL / "inputs/ecuador_mainland.parquet", WARP / "inputs.json", WARP / "evidence/headers.json"]
     receipt = {"status": "preview_for_author_review", "manuscript_updated": False,
-               "original_abc": {"preservation": "Exact reuse of approved upper-panel PDF; no redraw",
+               "original_abc": {"preservation": "Reuse of supplied upper-panel PDF" if args.upper_pdf else "Redrawn from frozen grid inputs and adopted locator metadata",
                                 "bounds_pt": list(original_rect)},
                "figure_size_mm": [width, original_rect.height / MM + height],
                "lower_style": {"font_size_pt": 10, "panel_label_font_pt": 12, "x_axis": "bottom",
@@ -180,7 +190,7 @@ with fitz.open(sys.argv[1]) as doc:
                "legend_labels": list(map(str, range(6))), "local_panels": panels,
                "source_sha256": {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources_used}}
     (OUT / "figure_receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"pdf": str(target), "abc_geometry_preserved": True, "maxima": [p["raw_maximum"] for p in panels]}))
+    print(json.dumps({"pdf": str(target), "upper_redrawn": args.upper_pdf is None, "maxima": [p["raw_maximum"] for p in panels]}))
 
 
 if __name__ == "__main__":

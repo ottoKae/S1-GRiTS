@@ -1,6 +1,6 @@
 # Published data and code
 
-Attachment names in all five records were rechecked on 1 December 2026.
+Attachment names in all five records were rechecked on 2 December 2026.
 The science record's public README, checksums and source-data manifest were
 also downloaded and verified against its published sizes and MD5 checksums.
 Start with [Paper reproduction](docs/PAPER_REPRODUCTION.md).
@@ -37,7 +37,15 @@ For current Figure 9, use this repository's final renderer with the frozen
 published source-data ZIP. No additional Q2 archive is required to redraw the heatmap.
 
 Local Q2 and map replay bundles are not downloads from these records. The
-separate case-summary command still lacks a public input identified in
-[Display replay](docs/DISPLAY_REPLAY.md); map sources are listed in
-[Input sources](docs/MAP_INPUT_SOURCES.md). Existing releases remain the data
-reference; this guide does not depend on a new Zenodo version.
+retained Figure 9 case-reference table is not in the public manifest; the
+current replay entry regenerates it from the existing monthly arrays in
+17MQV parts 02–05. The 64-block run passed on 2 December, reproducing the
+original four reference rows, 18 support rows and three case rows. See
+[Display replay](docs/DISPLAY_REPLAY.md#figure-9-case-summary).
+
+The Figure 5/6 overview bundle is still an unpublished map candidate. Its
+local preparation and replay are described in
+[Display replay](docs/DISPLAY_REPLAY.md#figures-5-and-6-overview-bundle-route);
+Figure 2 source gaps are listed in [Input sources](docs/MAP_INPUT_SOURCES.md).
+Existing releases remain the scientific data reference; no new Q2 version
+is required for these routes.

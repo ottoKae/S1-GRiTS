@@ -1,6 +1,6 @@
 # Q1、Q2 与 Figure 5 数据复现
 
-更新说明：2026-11-29 手稿 Figure 9 已改为四面板热图，使用与归档 v10 点图相同的冻结数值。当前目录已纳入热图与案例汇总入口。热图使用已有 Zenodo source-data ZIP 中的冻结 CSV，不需要新的 Q2 数据包或 Zenodo 版本；独立案例汇总的输入缺口见下文。
+更新说明：2026-11-29 手稿 Figure 9 已改为四面板热图，使用与归档 v10 点图相同的冻结数值。当前目录已纳入热图与案例汇总入口。热图使用已有 Zenodo source-data ZIP 中的冻结 CSV；原案例从已公开月度数组复算的路线于 2026-12-02 通过实跑验收，不需要新的 Q2 数据包或 Zenodo 版本。
 
 当前图表编号与公开附件快速入口见 [Paper reproduction](PAPER_REPRODUCTION.md)。截至 2026-11-29，Q1 空间图对应 Figures 7/8，Q2 对应 Figure 9，22 行统计表对应 Table 3；历史脚本及输出文件名保持不变。
 
@@ -12,7 +12,7 @@
 
 Python 环境需包含 NumPy、Pandas、SciPy、Matplotlib、Rasterio、GeoPandas、PyArrow、PyMuPDF、Bottleneck 和 Zarr；从外层 S1-GRiTS 仓库安装对应版本及其依赖。完整 native 计算还需要 Linux 的 `fcntl`/`resource`；CSV 制图和源表核验可在 Windows 或 Linux 执行。正式绘图使用的字体由脚本指定；缺少相同字体会改变字形或布局，不改变源表。
 
-已验收的公开输入路线包括当前 Q2 热图、Figure 5 e–h 重绘、Q1 表源核验，以及从冻结事件数组复算 Table 5 来源条件汇总。Q2 案例汇总仍需尚未公开的补充输入；Q1 完整融合重算依赖归档 runtime 指定的 OPERA 模块，空间图现已通过 `--replay-root` 的独立目录验收，详见 [逐图表核对](REPRODUCTION_AUDIT.md)。重新提取原始 SAR 或重新运行全瓦片 Q1/Q2 仍需原始 burst COG/native Zarr，未将 TB 级原始影像重复装入本包。
+已验收的公开输入路线包括当前 Q2 热图、原案例月度数组复算、Figure 5 e–h 重绘、Q1 表源核验、从冻结事件数组复算 Table 5 来源条件汇总，以及通过固定 OPERA 源码复算 Q1 点观测融合。空间图已通过 `--replay-root` 的独立目录验收，详见 [逐图表核对](REPRODUCTION_AUDIT.md)。重新提取原始 SAR 或重新运行全瓦片 Q1/Q2 仍需原始 burst COG/native Zarr，未将 TB 级原始影像重复装入本包。
 
 两瓦片完整实验数值已合并到 [Zenodo 24622165](https://doi.org/10.5281/zenodo.24622165)：17MPU 对应两份分包，17MQV 对应五份分包。旧称 `q1_pixels`、`q2_17MPU`、`q2_17MQV` 是数值组件名称，不是另需寻找的独立下载记录。它们保留入稿比较的像元统计数组，以及实验分类像元的 108 个月时序与轨道组合。具体文件名、结构与核验入口见 [TWO_TILE_NUMERIC.md](TWO_TILE_NUMERIC.md)。这些数值不等同于原始 burst 或未分类像元的全瓦片影像。
 
@@ -28,7 +28,7 @@ Python 环境需包含 NumPy、Pandas、SciPy、Matplotlib、Rasterio、GeoPanda
 python src/q2_track_organization_heatmap_ppt_layout.py --data experiments/q2-dotplot-compact-20261127/v10/q2_track_organization.csv --out reproduced/q2_heatmap
 ```
 
-热图的 120 个单元包括 108 个有效值和 12 个缺测单元，重绘不需要下载 SAR 影像。独立案例汇总已用本地保留表核验，但所需 `reference_member_summary.csv` 未出现在已核对的公开清单及 ZIP 成员中，因此不列为公开输入已闭环路线；命令与缺项见 [Display replay](DISPLAY_REPLAY.md#figure-9-case-summary)。旧 v10 点图脚本仅保留作历史复现。
+热图的 120 个单元包括 108 个有效值和 12 个缺测单元，重绘不需要下载 SAR 影像。原案例可通过 `tooling/reproduce_figure9_case.py` 从现有公开 monthly 数组调用冻结年度函数重算，无需未公开的 `reference_member_summary.csv`。2026-12-02 已跑完 64 个 VV 块：全部 67 个输入逐项匹配公开清单的大小和 SHA256，4 行参考统计、18 行支持计数、3 行案例结果与原采用表一致，空间支持仍为 367,932 个像元；paired-change 指标通过 `1e-11` 容差。该次使用服务器保留的同哈希月度文件，没有重新下载 SAR 或重跑原始提取。输入分包、环境与命令见 [Display replay](DISPLAY_REPLAY.md#figure-9-case-summary)。旧 v10 点图脚本仅保留作历史复现；本次不另立 Q2 科学版本。
 
 上游汇总到展示数据的逻辑保存在 `src/plot_q2_track_organization.py`，原制图交付 CSV 同时保留在 `experiments/q2-track-organization-20261127/plot_handoff/`。`mean_abs` 来自有效像元/年份统计；缺少资格的比较保留为空，不能填零。
 
@@ -65,7 +65,7 @@ python src/figure5_crop_timeseries.py --out reproduced/figure5_curves --extra-se
 
 脚本核对提取验收和输入表哈希，输出合并源表、曲线图和新收据。原定稿的 184 mm 布局、类别分组、轨道核验与最后图例设置保留在 `experiments/figure5-eight-classes-20261125/layout_2x2_w184/` 和 `experiments/figure5-legends-20261126/verification.json`。
 
-Figure 5 a–d 的地图来自此前 Ecuador 产品与独立南美洲概览产品发布，不重复装入本 Q1/Q2 数值包。已保留两瓦片 RGB 输入、几何范围与布局收据。要重组完整 Figure 5，先恢复 `src/figure5_product_layout.py` 使用的南美洲图及其验收/边界路径，并通过 `--source-component` 指定解压后的 Ecuador component。历史 Ecuador 制图脚本的来源及 SHA256 保存在 `maps/ecuador/source_provenance.json`；拼版无需安装或读取该历史脚本。原执行收据保持不变，新的拼版收据记录本次实际输入。输入准备好后运行：
+Figure 5 a–d 使用已公开的 Ecuador component 与尚未发布的南美洲概览候选材料，不重复装入 Q1/Q2 数值包。新增 `tooling/prepare_map_replay.py --overviews inputs/overviews --figure 5` 从原 300 m TIFF 和边界恢复南美洲 PNG，并核对文件哈希。南美洲概览需在独立 Matplotlib 3.11.0 环境生成；完整拼版使用 `requirements-maps.txt` 的 3.10.8 环境，具体准备步骤见 [Display replay](DISPLAY_REPLAY.md#figures-5-and-6-overview-bundle-route)。2026-12-02 已确认南美洲 PNG 与采用图逐字节一致，Ecuador PNG 也与公开附件中的成员一致；完整图的差异仅位于四个曲线图例。历史 Ecuador 制图脚本的来源及 SHA256 保存在 `maps/ecuador/source_provenance.json`；拼版无需读取该历史脚本。原执行收据保持不变，新的拼版收据记录本次实际输入。输入准备好后运行：
 
 ```bash
 python src/figure5_product_layout.py --out reproduced/figure5_full --coastline-scale 110m --crop-dir reproduced/figure5_curves --source-component /path/to/component_01_Ecuador_mainland_DESC_2026Jan
@@ -93,7 +93,20 @@ Table 5 的时序部分来自 `source_condition_summary.csv`，选择 `family=no
 python src/q1_source_closeout.py --prior experiments/explore-q1-fusion-20261124 --owners experiments/q1-source-closeout-20261125/inputs/fixed_owners_effective.csv --out reproduced/q1_source_closeout
 ```
 
-更上游的点观测融合入口为 `python src/explore_q1_fusion.py --input experiments/explore-q1-fusion-20261124/inputs --out reproduced/q1_fusion`。它还依赖 `inputs/runtime.json` 指向的冻结 OPERA `mosaic_geobursts.py`，当前仓库及已检查科学附件未包含该模块，不能视为开箱即用的已验收命令。保留原契约及哈希，不通过改写历史验收记录跳过此依赖。
+更上游的点观测融合也已从公开保留观测复算通过。先从 OPERA 的固定提交下载
+[`mosaic_geobursts.py`](https://raw.githubusercontent.com/opera-adt/RTC/c5cc7403af16bb67fd14f43bf2aec15c6a422297/src/rtc/mosaic_geobursts.py)，
+保存为 `inputs/upstream/mosaic_geobursts.py`。其 SHA256 必须为
+`3662754ca29cbe02d744f9b3c2ea1f2423d21987e17d0d142d6d4fbe690e6947`，入口会校验。
+使用包含 GDAL Python bindings (`osgeo`)、Rasterio、NumPy、Pandas 和 PyArrow 的分析环境：
+
+```bash
+python src/explore_q1_fusion.py --input experiments/explore-q1-fusion-20261124/inputs --official inputs/upstream/mosaic_geobursts.py --out reproduced/q1_fusion
+```
+
+`--official` 只替换本次执行使用的模块位置；原 `runtime.json` 及全部输入哈希仍先通过原验收。
+2026-12-02 的独立运行覆盖 386 个位置、1,300 次事件和 1,005 个固定配对；五组事件/来源数组逐元素一致，
+十份统计输出在绝对/相对容差 `1e-12` 内一致，1,560 次融合校验和 48 次 Q1/LOYO 校验通过。
+这是从已公开 burst 点级观测到融合与统计的复算，没有重新下载原始 SAR 或重跑全影像镶嵌。
 
 `src/write_q1_burst_fusion_results.py` 是正式表和配套图的生成器，读取上述原始冻结目录，并输出到 `experiments/results-q1-q2-update-20261126/q1/` 及其声明的 manuscript tables/figs 目录。若执行该脚本，应在独立副本中运行；正文几何相关表为 TeX 手工排版，科学值以归档 CSV 为准，不另造一个不存在的自动生成入口。
 

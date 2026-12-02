@@ -3,10 +3,10 @@
 **Start with [Paper reproduction](docs/PAPER_REPRODUCTION.md): downloads, environment, commands and expected results for the current figure/table numbers.**
 
 The [figure/table audit](docs/REPRODUCTION_AUDIT.md) identifies tested replay
-routes and remaining map inputs, with replay and source checks completed on
-30 November and 1 December 2026.
-[Display replay](docs/DISPLAY_REPLAY.md) adds the tested Table 2 counting entry,
-portable Q1 paths and the locally prepared map/case supplement.
+routes and remaining inputs, with replay and source checks through
+2 December 2026. [Display replay](docs/DISPLAY_REPLAY.md) covers Table 2,
+public Figure 3/Q1 inputs, the tested but unpublished map-overview candidate,
+and the Figure 9 case recomputed from published monthly arrays.
 
 This directory holds the selected code used for the revised S1-GRiTS manuscript.
 Adopted plotting entries are indexed in [Figure entries](docs/FIGURE_ENTRIES.md).
@@ -23,6 +23,22 @@ are not part of this code release.
 | Q3 acquisition, download and cube benchmarks | [Q3 and integrity guide](docs/Q3_INTEGRITY_REPRODUCTION.md) |
 | Exact nearest-neighbor grid-mapping integrity | [Q3 and integrity guide](docs/Q3_INTEGRITY_REPRODUCTION.md) |
 | Continental and regional maps | [Map guide](docs/MAPS.md) |
+
+## Directory layout
+
+| Directory | Contents |
+|---|---|
+| `src/` | Figure renderers and analysis entry points |
+| `tooling/` | Reproduction and verification commands, including frozen experiment helpers |
+| `maps/` | Map renderers, adopted panel identities and source provenance |
+| `experiments/` | Frozen experiment code; downloaded inputs are extracted alongside it |
+| `tests/` | Small automated checks for the analysis code |
+| `docs/` | Download, environment, command and validation guides |
+
+Keep downloaded archives in `downloads/`, external map inputs in `inputs/`,
+and new outputs in `reproduced/`. These local data and output directories are
+ignored by Git. Preserve dated experiment paths: the frozen contracts and
+replay commands use them.
 
 Extract `S1GRiTS_manuscript_source_data_20261128.zip` into this directory to
 restore the selected scripts' relative data paths. Check its source-data
