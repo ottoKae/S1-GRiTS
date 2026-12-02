@@ -1,10 +1,10 @@
 # S1 月度工作流：可选生产记录与增量恢复
 
-更新：2026-10-28。此功能接在现有 `process_scenes` 流程上。默认关闭，启用后把来源、实际使用情况、写入代次和 Catalog 发布记录保存在影像旁边。合成算法及数值转换沿用原 writer；已有有限 nodata 和分极化有效次数修复，升级不会重写历史影像。
+此功能用于 `process_scenes` 流程，默认关闭。启用后把来源、实际使用情况、写入代次和 Catalog 发布记录保存在影像旁边。合成算法及数值转换沿用原 writer；升级软件不会重写历史影像。
 
 ## 1. 开关和最小启动方法
 
-复制 [完整配置示例](../config/provenance_monthly.example.yaml)，修改输出目录、瓦片和年月。最关键的新增配置只有：
+复制 [完整配置示例](../config/provenance_monthly.example.yaml)，修改输出目录、瓦片和年月。关键配置为：
 
 ```yaml
 metadata:
@@ -89,7 +89,7 @@ dataset_root/
 
 历史补录随增量发布按 `output_id + generation_id` 继承：未变化的月层保留单位及处理依据，新增／替换层使用自己的新 receipt。`variables.json` 和 `limitations.json` 用 `historical_output_generations` 标明说明适用的输出及代次；store 的 `historical_context.output_generations` 使用相同口径。重新盘点取得的 shape、月份顺序、网格及原始属性仍以当前结构为准。旧补录首次衔接时绑定前一版中仍存续的输出，此后范围只随替换缩小，不扩展到新数据。混合历史与新生产月份时，应配套使用支持这些字段的更新版 Resolver。
 
-3.0.1rc1 对带必需范围的新包自动使用发布语义 v2，并支持继续读取旧 v1。升级后的数据根在发布和 attach 时均不自动降级；Parquet 表及 data_revision 算法仍为 v1，纯元数据改版不产生新的影像版本。先安装并验证支持 v2 的 GRiTS-Resolver 0.3.1rc1，再交付新包；没有新增配置开关。当前历史库无需为软件更新而立即重发。大库成本见本文第 5 节。
+带必需范围的元数据包使用发布语义 v2，并支持继续读取旧 v1。数据根在发布和 attach 时均不自动降级；Parquet 表及 data_revision 算法仍为 v1，纯元数据改版不产生新的影像版本。读取需使用支持 v2 的 GRiTS-Resolver；兼容版本及安装命令见[安装指南](installation.md#optional-grits-resolver-for-existing-cube-access)。历史库无需为软件更新而立即重发。大库成本见本文第 5 节。
 
 这些记录是来源和处理说明，并非逐像元贡献地图。`used` 表示进入运算，不表示对每个像元都有贡献。
 

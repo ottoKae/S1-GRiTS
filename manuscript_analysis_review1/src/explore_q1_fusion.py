@@ -26,6 +26,7 @@ CONTRASTS = [('MEAN', 'FIRST'), ('LOOKS', 'FIRST'), ('LOOKS', 'MEAN')]
 def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--input', type=Path, required=True)
+    parser.add_argument('--official', type=Path, help='Path to the frozen OPERA mosaic module; overrides only its runtime location')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     root, out = args.input, args.out
@@ -36,6 +37,8 @@ def main():
     for name, expected in acceptance['inputs_sha256'].items():
         assert sha(root/name) == expected, name
     runtime = json.loads((root/'runtime.json').read_text())
+    if args.official is not None:
+        runtime['official'] = str(args.official)
     points = pd.read_csv(root/'points.csv')
     points['stratum'] = points.origin_stratum
     locations = pd.read_csv(root/'locations.csv')

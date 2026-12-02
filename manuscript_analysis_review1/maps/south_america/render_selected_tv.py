@@ -1,5 +1,6 @@
 """Month-priority Figure 5 overview from accepted native TV/contrast tiles."""
 from collections import defaultdict
+import argparse
 import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -9,18 +10,18 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
-from osgeo import gdal
 import rasterio
 from rasterio.features import geometry_mask
-
-from peru_tv_contrast import ROOT, NAMES, write
-from run_selected_tv import STATE, OUT, BASE
 
 LIMITS=[[-22.96257972717285,-4.803164482116699],
         [-32.474056243896484,-11.75256061553955],[0.,0.4725119471549988]]
 
 
 def main():
+    from osgeo import gdal
+    from peru_tv_contrast import ROOT, NAMES
+    from run_selected_tv import STATE, OUT, BASE
+
     gdal.UseExceptions();gdal.SetCacheMax(512*1024**2)
     gdal.SetConfigOption('GDAL_MAX_DATASET_POOL_SIZE','128')
     acceptance=json.loads((STATE/'acceptance.json').read_text());assert acceptance['native_tiles_complete']
@@ -55,9 +56,22 @@ def main():
 
 
 def finish(overview,native):
+    from peru_tv_contrast import ROOT, write
+    from run_selected_tv import STATE
+
     folder=overview.parent;boundary=ROOT/'planning/south_america.geojson'
     acceptance=json.loads((STATE/'acceptance.json').read_text())
     write(STATE/'map_progress.json',dict(stage='coverage_and_plot',fraction=1))
+    image=folder/'SouthAmerica_2026Q1_TVContrast.png'
+    rendered=render_overview(overview,boundary,image)
+    write(folder/'acceptance.json',dict(passed=True,overview=str(overview),image=str(image),native_vrt=str(native),**rendered))
+    acceptance['map_complete']=True;acceptance['visual_inspection_pending']=True;write(STATE/'acceptance.json',acceptance)
+    progress=json.loads((STATE/'progress.json').read_text());progress['stage']='map_written_visual_review_pending'
+    write(STATE/'progress.json',progress)
+    write(STATE/'map_progress.json',dict(stage='visual_review_pending',fraction=1))
+
+
+def render_overview(overview,boundary,image):
     land=gpd.read_file(boundary).to_crs(6933);counts=dict(land=0,vv_vh=0,texture=0)
     with rasterio.open(overview) as src:
         land_mask=geometry_mask(land.geometry,out_shape=src.shape,transform=src.transform,invert=True)
@@ -77,18 +91,15 @@ def finish(overview,native):
     ax.set_title('South America | 2026 Q1 month-priority mosaic\nNative 30 m TV + VV contrast; 300 m overview',fontsize=13)
     fig.text(.5,.025,'R: VV-TV   G: VH-TV   B: VV contrast | Fixed C4-B stretch, exponent 3\n'
         'January first; February/March fill missing. Grey = missing support. No interpolation.',ha='center',fontsize=9)
-    image=folder/'SouthAmerica_2026Q1_TVContrast.png';fig.savefig(image,dpi=180,bbox_inches='tight');plt.close(fig)
-    write(folder/'acceptance.json',dict(passed=True,overview=str(overview),image=str(image),native_vrt=str(native),
-        counts_300m_land_centers=counts,stretch_limits=LIMITS,direct_exponent=3,interpolation=False,
+    fig.savefig(image,dpi=180,bbox_inches='tight');plt.close(fig)
+    return dict(counts_300m_land_centers=counts,stretch_limits=LIMITS,direct_exponent=3,interpolation=False,
         scope='Month priority before spatial aggregation; 300 m land-center counts, not exact 30 m area. PNG still requires visual inspection.',
-        clipping_sample=dict(sample_pixels=int(alpha.sum()),fraction_at_or_above_upper=[float((a[alpha]>=hi).mean()) for a,(_,hi) in zip(data,LIMITS)])))
-    acceptance['map_complete']=True;acceptance['visual_inspection_pending']=True;write(STATE/'acceptance.json',acceptance)
-    progress=json.loads((STATE/'progress.json').read_text());progress['stage']='map_written_visual_review_pending'
-    write(STATE/'progress.json',progress)
-    write(STATE/'map_progress.json',dict(stage='visual_review_pending',fraction=1))
+        clipping_sample=dict(sample_pixels=int(alpha.sum()),fraction_at_or_above_upper=[float((a[alpha]>=hi).mean()) for a,(_,hi) in zip(data,LIMITS)]))
 
 
 def priority(paths,path):
+    from osgeo import gdal
+
     ds=gdal.BuildVRT(str(path),list(reversed(paths)),options=gdal.BuildVRTOptions(
         resolution='user',xRes=30,yRes=30,srcNodata='nan',VRTNodata='nan'));ds=None
     # Explicit source nodata otherwise takes precedence over the source-ID month mask.
@@ -103,6 +114,8 @@ def priority(paths,path):
 
 
 def month_view(product,source_ids,sources,month,output):
+    from osgeo import gdal
+
     ds=gdal.Translate(str(output),str(product),format='VRT');width,height=ds.RasterXSize,ds.RasterYSize;ds=None
     tree=ET.parse(output);root=tree.getroot()
     mask=ET.SubElement(root,'MaskBand');band=ET.SubElement(mask,'VRTRasterBand',dataType='Byte')
@@ -115,4 +128,22 @@ def month_view(product,source_ids,sources,month,output):
     tree.write(output,encoding='utf-8',xml_declaration=True)
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(__doc__)
+    parser.add_argument('--overview',type=Path,help='Existing 300 m numerical overview for offline display replay')
+    parser.add_argument('--boundary',type=Path,help='Frozen South America boundary')
+    parser.add_argument('--out',type=Path,help='Output PNG; a JSON rendering receipt is written beside it')
+    args=parser.parse_args()
+    if args.overview is None:
+        if args.boundary is not None or args.out is not None:
+            parser.error('--boundary and --out require --overview')
+        main()
+    else:
+        if args.boundary is None or args.out is None:
+            parser.error('--overview requires --boundary and --out')
+        args.out.parent.mkdir(parents=True,exist_ok=True)
+        rendered=render_overview(args.overview,args.boundary,args.out)
+        receipt=dict(route='existing_numerical_overview',overview=str(args.overview),
+                     boundary=str(args.boundary),image=str(args.out),**rendered)
+        args.out.with_suffix('.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
+        print(args.out)

@@ -5,8 +5,10 @@
 !/experiments/**/*.sh
 !/experiments/**/*.ps1
 /data/
+/downloads/
 /inputs/
 /reproduced/
+/map_preparation_figure*.json
 /SOURCE_DATA_MANIFEST.csv
 /SOURCE_DATA_README.md
 /tooling/two_tile_numeric/q1_adopted_rows.csv

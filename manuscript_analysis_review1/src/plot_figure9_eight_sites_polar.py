@@ -33,60 +33,50 @@ def main():
     out = ROOT / "experiments/figure9-seven-regions-20261126" if args.seven_regions else OUT
     export = args.out or out
     export.mkdir(parents=True, exist_ok=True)
-    original = json.loads((FIVE / "inputs/sites.json").read_text(encoding="utf-8"))
-    nass, _ = load_nass_panel(original[4])
-    new = {}
-    for name in ["ecuador", "australia"]:
-        meta = json.loads((OUT / f"inputs/{name}.json").read_text())
-        new[name] = {"bbox": meta["bbox"], "cached_rgb": str(OUT / f"inputs/{name}.png"),
-                     "boundary": str(OUT / f"inputs/{name}_boundary.geojson")}
-    west, east, south, north = json.loads((OUT / "inputs/liberia.json").read_text())["extent"]
-    new["liberia"] = {"bbox": [west, south, east, north], "cached_rgb": str(OUT / "inputs/liberia.png")}
-    panels = [
-        ("a", "Nass River basin", "British Columbia, Canada", original[4], 0, 0),
-        ("b", "Bavaria", "Germany", original[0], 0, 1),
-        ("c", "Greater Bay Area", "China", original[2], 0, 2),
-        ("d", "Mainland Ecuador", "Ecuador", new["ecuador"], 1, 0),
-        ("e", "New Britain", "Papua New Guinea", original[3], 1, 2),
-        ("f", "Liberia", "West Africa", new["liberia"], 2, 0),
-        ("g", "Sahel region", "Burkina Faso", original[1], 2, 1),
-        ("h", "Port Hedland", "Western Australia", new["australia"], 2, 2),
-    ]
-    if args.seven_regions:
-        nass_source = out / "inputs/nass_skeena.json"
-        nass_site = json.loads(nass_source.read_text()) if nass_source.exists() else original[4]
-        henan_meta = json.loads((out / "inputs/henan.json").read_text())
-        west, east, south, north = henan_meta["extent"]
-        henan = {"bbox": [west, south, east, north],
-                 "cached_rgb": henan_meta.get("cached_rgb", str(out / "inputs/henan.png")),
-                 "period": f"{henan_meta['year']}-{henan_meta['month']}", "orbit": "ASCENDING"}
-        russian_source = out / "inputs/russian_far_east.json"
-        russian = json.loads(russian_source.read_text()) if russian_source.exists() else None
-        if russian is not None and "orbit" not in russian:
-            russian["orbit"] = json.loads((out / "inputs/terneysky/panel_receipt.json").read_text())["direction"]
-        panels = [
-            ("b", "Nass River basin" if nass_site is original[4] else nass_site["region"], "British Columbia, Canada", nass_site, 0, 1),
-            ("c", "New Britain", "Papua New Guinea", original[3], 0, 2),
-            ("d", russian["region"] if russian else "Terneysky District", "Russian Far East", russian, 0, 3),
-            ("e", "Henan", "China", henan, 1, 0),
-            ("f", "Greater Bay Area", "China", original[2], 1, 1),
-            ("g", "Bavaria", "Germany", original[0], 1, 2),
-            ("h", "Sahel region", "Burkina Faso", original[1], 1, 3),
-        ]
     if args.seven_regions:
         # Later exploratory metadata must not replace the manuscript's accepted panels.
         adopted = json.loads((Path(__file__).resolve().parents[1] / 'maps/adopted_regional_panels.json').read_text())
-        fixed = []
-        for panel, source in zip(panels, adopted, strict=True):
-            letter, title, country, site, row, col = panel
+        nass_site = {}
+        nass, _ = load_nass_panel(nass_site)
+        positions = [
+            ('b', 'British Columbia, Canada', 0, 1),
+            ('c', 'Papua New Guinea', 0, 2),
+            ('d', 'Russian Far East', 0, 3),
+            ('e', 'China', 1, 0),
+            ('f', 'China', 1, 1),
+            ('g', 'Germany', 1, 2),
+            ('h', 'Burkina Faso', 1, 3),
+        ]
+        panels = []
+        for (letter, country, row, col), source in zip(positions, adopted, strict=True):
             assert letter == source['panel']
-            site = original[4] if letter == 'b' else dict(site)
+            site = nass_site if letter == 'b' else {}
             site.update(region=source['region'], bbox=source['bbox'], period=source['period'],
                         orbit=source['orbit'], cached_rgb=str(ROOT / source['source_image']))
             if source.get('boundary'):
                 site['boundary'] = str(ROOT / source['boundary'])
-            fixed.append((letter, source['region'], country, site, row, col))
-        panels = fixed
+            panels.append((letter, source['region'], country, site, row, col))
+    else:
+        original = json.loads((FIVE / "inputs/sites.json").read_text(encoding="utf-8"))
+        nass_site = original[4]
+        nass, _ = load_nass_panel(nass_site)
+        new = {}
+        for name in ["ecuador", "australia"]:
+            meta = json.loads((OUT / f"inputs/{name}.json").read_text())
+            new[name] = {"bbox": meta["bbox"], "cached_rgb": str(OUT / f"inputs/{name}.png"),
+                         "boundary": str(OUT / f"inputs/{name}_boundary.geojson")}
+        west, east, south, north = json.loads((OUT / "inputs/liberia.json").read_text())["extent"]
+        new["liberia"] = {"bbox": [west, south, east, north], "cached_rgb": str(OUT / "inputs/liberia.png")}
+        panels = [
+            ("a", "Nass River basin", "British Columbia, Canada", original[4], 0, 0),
+            ("b", "Bavaria", "Germany", original[0], 0, 1),
+            ("c", "Greater Bay Area", "China", original[2], 0, 2),
+            ("d", "Mainland Ecuador", "Ecuador", new["ecuador"], 1, 0),
+            ("e", "New Britain", "Papua New Guinea", original[3], 1, 2),
+            ("f", "Liberia", "West Africa", new["liberia"], 2, 0),
+            ("g", "Sahel region", "Burkina Faso", original[1], 2, 1),
+            ("h", "Port Hedland", "Western Australia", new["australia"], 2, 2),
+        ]
     plt.rcParams.update({"font.family": "Arial", "font.size": 8, "pdf.fonttype": 42,
                          "svg.fonttype": "none"})
     countries = gpd.read_file(INPUTS / "ne_110m_admin_0_countries.geojson")
@@ -113,7 +103,7 @@ def main():
         west, south, east, north = site["bbox"]
         lon, lat = (west+east)/2, (south+north)/2
         cosine = np.cos(np.deg2rad(lat))
-        is_nass = site is original[4]
+        is_nass = site is nass_site
         if is_nass:
             rgba = nass
         else:

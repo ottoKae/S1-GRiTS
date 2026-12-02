@@ -93,7 +93,7 @@ def main():
                 supplements[label] = mag.loc[mag.niv2 == code]
             print("MAG layers ready: " + str({k: len(v) for k, v in supplements.items()}), flush=True)
     if args.mqv:
-        mqv_geometry = ROOT / "experiments/17mqv-science-20261118/deployment/planning/17MQV_geometry.json"
+        mqv_geometry = ROOT / "experiments/ecuador-complex-tile-20261117/screening/17MQV_geometry.json"
         mqv_bounds = shape(json.loads(mqv_geometry.read_text())["geometry"]).bounds
         mqv_hillshade = prepare_mqv_hillshade(mqv_bounds)
     plt.rcParams.update({"font.family": "Arial", "font.size": 9,

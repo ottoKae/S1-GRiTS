@@ -1,7 +1,6 @@
-"""Three-panel adaptation of Figs_MA2-Tile和Burst的关系-Ecuador.ipynb.
+"""Draw the three upper Figure 3 panels from frozen grids and locator metadata.
 
-The original notebook and its Ecuador boundary are copied into the run folder.
-The archived lookup tables preserve the original Ecuador panel membership.
+Historical source identities are recorded in maps/figure3_reference.json.
 """
 
 from pathlib import Path
@@ -23,18 +22,19 @@ import os
 REVIEW = Path(os.environ.get('S1GRITS_REPLAY_ROOT', Path(__file__).resolve().parents[1]))
 DATA = Path(os.environ.get('S1GRITS_GRID_DATA', REVIEW / 'inputs/maps/grid'))
 OUT = REVIEW / "experiments/burst-tile-figure-20261121"
+REFERENCE = Path(__file__).resolve().parents[1] / 'maps/figure3_reference.json'
 TEAL = "#046F79"
 ORANGE = "#ED7D31"
 
 
-def main(output_dir=OUT, font_size=8, tile_label_size=7, panel_label_size=10):
+def main(output_dir=OUT, font_size=8, tile_label_size=7, panel_label_size=10, grid_data=DATA):
     output_dir.mkdir(parents=True, exist_ok=True)
     roi = gpd.read_parquet(OUT / "inputs/ecuador_mainland.parquet")
-    mgrs = gpd.read_parquet(DATA / "mgrs.parquet")
-    bursts = gpd.read_parquet(DATA / "jpl_burst_geo.parquet")
-    lut = pd.read_parquet(DATA / "mgrs_burst_lookup_table.parquet")
+    mgrs = gpd.read_parquet(grid_data / "mgrs.parquet")
+    bursts = gpd.read_parquet(grid_data / "jpl_burst_geo.parquet")
+    lut = pd.read_parquet(grid_data / "mgrs_burst_lookup_table.parquet")
     countries = gpd.read_file(OUT / "inputs/ne_110m_admin_0_countries.geojson")
-    site_info = json.loads((OUT / "inputs/figure8_sites.json").read_text(encoding="utf-8"))
+    site_info = json.loads(REFERENCE.read_text(encoding="utf-8"))['upper']['regional_sites']
     assert all(g.crs.to_epsg() == 4326 for g in (roi, mgrs, bursts))
 
     ecu_tiles = mgrs[mgrs.intersects(roi.union_all())].copy()
@@ -140,9 +140,9 @@ def main(output_dir=OUT, font_size=8, tile_label_size=7, panel_label_size=10):
         fig.savefig(output_dir / f"Figure-MA2-bursts-SouthAmerica-Ecuador.{suffix}", bbox_inches="tight")
     plt.close(fig)
 
-    sources = [DATA / name for name in ("mgrs.parquet", "jpl_burst_geo.parquet", "mgrs_burst_lookup_table.parquet")]
-    sources += [OUT / "original_plotting_notebook.ipynb", OUT / "inputs/ecuador_mainland.parquet",
-                OUT / "inputs/ne_110m_admin_0_countries.geojson", OUT / "inputs/figure8_sites.json",
+    sources = [grid_data / name for name in ("mgrs.parquet", "jpl_burst_geo.parquet", "mgrs_burst_lookup_table.parquet")]
+    sources += [REFERENCE, OUT / "inputs/ecuador_mainland.parquet",
+                OUT / "inputs/ne_110m_admin_0_countries.geojson",
                 Path(__file__)]
     receipt = {
         "source_sha256": {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},

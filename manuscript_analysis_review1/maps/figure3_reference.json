@@ -1,0 +1,199 @@
+{
+  "scope": "Adopted Figure 3 geometry and display reference; extracted from original evidence, not a replay output.",
+  "upper": {
+    "source_receipt_sha256": "3388cdf07121a2194ea7350fc8e2be167e94f632809e55545846980ae6cdc4b5",
+    "pdf_sha256": "0e1873cfdbb5bc772998a4070548ef2b2295dc1210f390f602097c0f04fddde0",
+    "source_sha256": {
+      "mgrs.parquet": "5c1ebd1f234ae74d9c249d91cb9c269eb6defa37a901da0c7bbcb7e50523fc6b",
+      "jpl_burst_geo.parquet": "117a50717856b764fa455066be487bbd06f5e744a17ed22c656bcdf7bc103f88",
+      "mgrs_burst_lookup_table.parquet": "9bfaf413bc937ade97c1dfc7fa5836aabe88a4160192c627e42e6739a5d8f29c",
+      "original_plotting_notebook.ipynb": "e111b9882b84957154ea4b20e3e5996ff45a753ddef838fdca91fe861672edca",
+      "ecuador_mainland.parquet": "8180819669caa7b21f3ca3ffaab9271bd15d684f1a0dfc27d97654e31338b5e5",
+      "ne_110m_admin_0_countries.geojson": "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f",
+      "figure8_sites.json": "8fe93edddbc9b0ac5038ce0704158d5d74471cbdc9a586ada07295a5f4148d31",
+      "plot_burst_tiles_south_america.py": "42d9569e315b50d8c75cf1565bdae863b2185cfcdb81d089c08931d6593b7df7"
+    },
+    "font_sizes_pt": {
+      "general": 10,
+      "tile_labels": 8,
+      "panel_labels": 12
+    },
+    "regional_sites": {
+      "crs": "EPSG:4326",
+      "bbox_order": [
+        "west",
+        "south",
+        "east",
+        "north"
+      ],
+      "marker_order": [
+        "longitude",
+        "latitude"
+      ],
+      "marker_method": "midpoint of panel or study-area extent; not polygon centroid",
+      "sites": [
+        {
+          "panel": "a",
+          "region": "Bayern, Germany",
+          "source_sha256": "71ae3239b6482c4f7d796f7375d6db3261460c53b8af560bc15bfbe38141c36b",
+          "bbox": [
+            8.97677975275191,
+            47.27138705540974,
+            13.839466627632637,
+            50.56399333132065
+          ],
+          "marker": [
+            11.408123190192274,
+            48.917690193365196
+          ],
+          "period": "2026-03",
+          "orbit": "DESCENDING"
+        },
+        {
+          "panel": "b",
+          "region": "Sahel, Burkina Faso",
+          "source_sha256": "9a1c2a4a7bb8b82424aa6547ebe98d56108d1637739d40cdd8493ea619d8d834",
+          "bbox": [
+            -2.1053892100990397,
+            12.970379894456306,
+            1.2823144208823665,
+            15.082344791710506
+          ],
+          "marker": [
+            -0.4115373946083366,
+            14.026362343083406
+          ],
+          "period": "2025-08",
+          "orbit": "ASCENDING"
+        },
+        {
+          "panel": "c",
+          "region": "Greater Bay Area, China",
+          "source_sha256": "cec6111893cac6d393219157a701d346d432b7602ae793c588ca9e2547865fe1",
+          "bbox": [
+            111.35720087968319,
+            21.46156255093398,
+            115.4214448700089,
+            24.39150070605449
+          ],
+          "marker": [
+            113.38932287484604,
+            22.926531628494235
+          ],
+          "period": "2026-01",
+          "orbit": "ASCENDING"
+        },
+        {
+          "panel": "d",
+          "region": "New Britain, Papua New Guinea",
+          "source_sha256": "9ccd3fef67a760a7e4973ead4e7f9f51bab01ee8b40ffb2b9f6358db3bc4c647",
+          "bbox": [
+            148.30796141047716,
+            -6.325192056724885,
+            152.49793936526888,
+            -4.088369683963141
+          ],
+          "marker": [
+            150.40295038787303,
+            -5.206780870344013
+          ],
+          "period": "2026-02",
+          "orbit": "ASCENDING"
+        },
+        {
+          "panel": null,
+          "region": "Coastal British Columbia, Canada",
+          "mgrs_tile_id": "09UVB",
+          "source_sha256": "3bbe9cddf195b3ae6158e6a591e5dc12912ab8e963ad8bf8cc5f776838822b23",
+          "bbox": [
+            -130.601436914335,
+            54.949065990074,
+            -128.84372825073,
+            55.9456353210302
+          ],
+          "marker": [
+            -129.7225825825325,
+            55.4473506555521
+          ],
+          "period": "2025-07",
+          "orbit": "ASCENDING",
+          "track": 108
+        }
+      ]
+    }
+  },
+  "lower_arrays": {
+    "17MPU_d_geometric_count": {
+      "shape": [
+        1200,
+        1200
+      ],
+      "dtype": "uint8",
+      "array_sha256": "1b04941cfb9f0be084ad8b2f8898a175cf22fd9c3d260507f0e5da1a1e6d73ee",
+      "npy_sha256": "0c0469ec354a49fef6a792d7b3bd6b1e65310f3ddd677d64350c50b76583d9e3"
+    },
+    "17MPU_d_tile_mask": {
+      "shape": [
+        1200,
+        1200
+      ],
+      "dtype": "bool",
+      "array_sha256": "adf2522c8b006d7ebed9d69fc03b5650decf41f0dd52bc188860e81ff73f9cc2",
+      "npy_sha256": "3ff98034ca55369647c577155decbf73aab5af324dc0191623f118ec5fe7d002"
+    },
+    "17MPU_e_geometric_count": {
+      "shape": [
+        1200,
+        1200
+      ],
+      "dtype": "uint8",
+      "array_sha256": "9347f75edbd8dec918b5a082f0d357cb86128d283148de2f2237e16619594c98",
+      "npy_sha256": "de089b01fbeb2ef7ccea82fcd4cd8b035be04f6a479643f4f398a46af87cdc78"
+    },
+    "17MPU_e_tile_mask": {
+      "shape": [
+        1200,
+        1200
+      ],
+      "dtype": "bool",
+      "array_sha256": "adf2522c8b006d7ebed9d69fc03b5650decf41f0dd52bc188860e81ff73f9cc2",
+      "npy_sha256": "3ff98034ca55369647c577155decbf73aab5af324dc0191623f118ec5fe7d002"
+    },
+    "17MQV_f_geometric_count": {
+      "shape": [
+        1200,
+        1200
+      ],
+      "dtype": "uint8",
+      "array_sha256": "75d9d8e5dce5d11429a67571fe7cf60b7816c47d4af3eefa5f09b02390d8b09c",
+      "npy_sha256": "e8336ea153d593ccfaec0348ebcba1210b20b12917df05821dd6581684753f9b"
+    },
+    "17MQV_f_tile_mask": {
+      "shape": [
+        1200,
+        1200
+      ],
+      "dtype": "bool",
+      "array_sha256": "25cb211b58606e3ba607e6ef45653d9859f010ea0a17edb5a61c1ed0ae1d0d7a",
+      "npy_sha256": "ff971ed6b4c15340d05655bcecc9fcc2078df6a00f198ce32b6eaf8175208edb"
+    },
+    "17MQV_g_geometric_count": {
+      "shape": [
+        1200,
+        1200
+      ],
+      "dtype": "uint8",
+      "array_sha256": "87f1a146a487a1ce0684e65a9dc409a535ad8811d278001f5e2a2ded12c4baea",
+      "npy_sha256": "1f65d6e98fdad380a420908da8030edc94d4d8d66fa12f45338dc1d5e1ba9f69"
+    },
+    "17MQV_g_tile_mask": {
+      "shape": [
+        1200,
+        1200
+      ],
+      "dtype": "bool",
+      "array_sha256": "25cb211b58606e3ba607e6ef45653d9859f010ea0a17edb5a61c1ed0ae1d0d7a",
+      "npy_sha256": "ff971ed6b4c15340d05655bcecc9fcc2078df6a00f198ce32b6eaf8175208edb"
+    }
+  }
+}

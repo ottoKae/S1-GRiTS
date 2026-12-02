@@ -2,8 +2,8 @@
 
 The science record's `S1GRiTS_Ecuador_reference_materials_20261128.zip`
 supplements the main source-data ZIP. Extract both into `manuscript_analysis_review1/`.
-The new files are under `reference_data/ecuador/` and the original frozen
-land-cover experiment paths. No existing scientific result is recalculated.
+Files are under `reference_data/ecuador/` and the original frozen
+land-cover experiment paths.
 
 - `Ecuador_eight_class_reference.gpkg`: one `reference_polygons` layer,
   38,622 features, eight classes across 17MPU and 17MQV, EPSG:32717.
@@ -38,4 +38,4 @@ of the upstream grid. The archive README describes direct use in QGIS.
 
 MAG attribution: http://geoportal.agricultura.gob.ec/ . OPERA grid upstream:
 https://github.com/opera-adt/dist-s1-enumerator . Third-party terms and
-attribution remain applicable. This preparation does not allocate a DOI.
+attribution remain applicable.

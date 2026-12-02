@@ -4,7 +4,7 @@
 
 ## 环境和配置
 
-使用 Python 3.12，在本分支仓库根目录执行 `pip install -e ".[opera]"`，安装包含 `tifffile` 和 `imagecodecs` 的 Range TIFF 解码依赖。Earthdata 认证沿用 requests 使用的本机凭据，不在配置文件中填写密码或令牌。
+使用 Python 3.12，在仓库根目录执行 `pip install -e ".[opera]"`，安装包含 `tifffile` 和 `imagecodecs` 的 Range TIFF 解码依赖。Earthdata 认证沿用 requests 使用的本机凭据，不在配置文件中填写密码或令牌。
 
 最小点配置：
 

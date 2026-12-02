@@ -15,8 +15,8 @@ Python 3.12 environment using the [installation guide](installation.md); install
 
 保留可工作的 V3 环境、原 YAML 和来源记录，按安装指南在独立 Python 3.12 环境安装
 V4.0.0 软件包。需要 Web／视图时选择相应的 web／views 可选依赖；
-LandTrendr、CUSUM 和 GDAL 的安装条件见各自指南。既有中文 Web 保留，双语切换和
-新增工具接入在 `feature/web-console-v4` 后续交付；本次新增能力使用 CLI／Python。
+LandTrendr、CUSUM 和 GDAL 的安装条件见各自指南。中文 Web 用于生产与 Catalog 浏览，
+V4 可选分析工具使用 CLI／Python，具体范围见[入口支持矩阵](entry_points.md)。
 
 ```sh
 python -c "import s1grits; print(s1grits.__version__); print(s1grits.__file__)"
@@ -63,7 +63,7 @@ axis before analysis.
 需要将已有资产接入新集合时，按[旧 Catalog 接入说明](entry_points.md#older-catalogs--旧-catalog-的接入)
 使用 CLI 将经核验的完整产品记录登记到新集合，保留资产原位及正确的 source root。
 不要手工虚构签名或改影像来满足字段要求。新实例、group 和虚拟视图通过 Resolver
-读取；本次保留的旧 Web 不承诺支持这些新增表示。
+读取；Web 对这些表示的支持范围见[Web 指南](webapp.md)。
 
 Registration and a virtual view do not copy imagery. A view retains its source
 dependencies; materialization explicitly writes a new product. Preserve parent

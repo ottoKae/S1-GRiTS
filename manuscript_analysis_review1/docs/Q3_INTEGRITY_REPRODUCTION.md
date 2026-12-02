@@ -100,8 +100,10 @@ Use the software versions recorded in the original receipts; the cube record inc
 
 ## Evidence identity and limits
 
-The remote transfer receipts document 54 original acquisition-evidence hash matches and 127 frozen implementation/input hash matches. Original run logs have short local filenames to avoid Windows path-length limits; `log_transfer_receipt.json` maps them to their original remote paths. Only selected formal logs are release members; transport records also document additional files inspected during curation. No image computation was rerun to create this release.
+Original run logs use short filenames; `log_transfer_receipt.json` maps them to their historical execution paths. The archived input and implementation hashes identify the original run. The commands above aggregate its retained measurements; they do not repeat image computation.
 
-The archived source tar and Q3 core hash list originally contained Python files only, without a LICENSE/NOTICE file. The S1-GRiTS license has now been retrieved from the original v3.0.0 tag (`902232eab9c8611db24bbc4b2c8f37f4a7206197`) and placed beside both core snapshots, with `LICENSE_SOURCE.md` distinguishing this supplement from the original execution receipts. The frozen GRD project's original `pyproject.toml` is included unchanged; it contains no declared license, and no separate upstream LICENSE/NOTICE was found. On 2026-11-28, the author confirmed ownership and selected PolyForm Noncommercial 1.0.0. LICENSE and LICENSE_SOURCE.md now accompany the GRD publication copies, separately from the original execution snapshot; see FROZEN_LICENSE_AUDIT.md.
+Frozen source snapshots include the repository license and adjacent
+`LICENSE_SOURCE.md` notices. These identify license supplements separately
+from the historical execution receipts; see [code licenses](../README.md#code-licenses).
 
 The original network/server-load history and all retry counts were not recorded. Preserved receipts and logs support the reported completed-run statistics, not an inferred universal ordering of download clients. The release preparation does not fill these historical observations with estimates.

@@ -2,7 +2,7 @@
 
 ## Architecture
 
-S1-GRiTS uses a **Zarr-first data cube architecture**, with the existing production workflow and explicit optional analysis tools. See the [V4 runtime call paths](call_flow.md) for CLI/Python ownership and the distinction between production, views and derived outputs. The existing Web is retained; its new integrations are deferred to a separate branch.
+S1-GRiTS uses a **Zarr-first data cube architecture**, with the production workflow and explicit optional analysis tools. See the [runtime call paths](call_flow.md) for CLI/Python ownership and the distinction between production, views and derived outputs.
 
 ### Zarr-First Philosophy
 
@@ -83,8 +83,9 @@ removed in v3.0.0.
 | **Output Zarr** | One per acquisition group (+ `smonthly` per track) | One per acquisition group |
 | **CLI Command** | `s1grits process_scenes` | integrated YAML / `s1grits static ensure` |
 | **Config Template** | `s1grits_scenes.yaml` | `static_layers` in the scenes YAML |
-| **STAC Collection** | `s1grits-scenes` (+ `s1grits-smonthly`) | `s1grits-static` |
+| **Optional STAC export: Collection** | `s1grits-scenes` (+ `s1grits-smonthly`) | `s1grits-static` |
 | **Typical Data Volume** | ~2-3 GB/tile/year (Zarr) | ~50 MB/tile (one-time) |
 | **Processing Time** | Moderate (per-scene outputs) | Fast (static, no time series) |
 
----
+Production writes Parquet catalogs and product metadata. STAC is an explicit
+export; see [output structure](outputs.md).

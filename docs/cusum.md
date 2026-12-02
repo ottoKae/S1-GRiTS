@@ -4,7 +4,8 @@
 
 The verified backend is `nrt==0.3.0`, with NumPy 2.2.6 and Numba 0.61.2 in an isolated Python 3.12 test environment. nrt is EUPL-1.2 licensed. V4 ships the S1-GRiTS adapter and instructions; the user installs nrt separately. No nrt source, binaries or installation extra are bundled. See [the upstream license](https://github.com/ec-jrc/nrt/blob/v0.3.0/LICENSE).
 
-The [distribution decision](local_backends.md#cusum-distribution-decision) covers this independent experimental adapter and its instructions. It does not cover redistributed backend bundles, commercial combined deliveries or Web/SaaS deployments; separate installation is not itself a license exemption.
+See [backend installation and licensing](local_backends.md#cusum-installation-and-licensing)
+for the separately installed dependency and its upstream terms.
 
 ## Separate analysis environment
 

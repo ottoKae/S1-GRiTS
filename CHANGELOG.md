@@ -8,7 +8,7 @@ the full history.
 ## 4.0.0 — 2026-11-30
 
 See the [migration guide](docs/migration_v4.md) and
-[release scope](docs/release.md#v4-scope).
+[supported interfaces](docs/entry_points.md).
 
 ### Data Cube tools and access
 - Keep the existing production framework and default first-valid-pixel

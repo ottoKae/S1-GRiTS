@@ -1,10 +1,11 @@
 # Continental and regional maps
 
 `maps/` preserves the accepted production and rendering snapshots, plus the
-small overview renderer. The map source-data release supplies inventories,
-boundaries, processing contracts and acceptance evidence separately.
+small overview renderer. Native-product archives are listed in
+[Published data and code](../DATA_RELEASES.md). The overview bundle needed
+by the Figure 5/6 map replay is not publicly supplied.
 
-For a released numeric or RGBA overview:
+For a numeric or RGBA overview available locally:
 
 ```bash
 python manuscript_analysis_review1/maps/render_overview.py /path/to/overview.tif /path/to/preview.png
@@ -30,14 +31,15 @@ and tile provenance do not establish exact raw-to-product reproduction.
 
 The regional record [24622169](https://doi.org/10.5281/zenodo.24622169) includes `S1GRiTS_Henan_202507_reconstructed_20261128.zip`, which supplies 37 newly reconstructed
 July 2025 native-grid TIFFs and their owner-track rasters. See
-`../DATA_RELEASES.md` and `../tooling/henan_reconstruction/README.md`.
+[Published data and code](../DATA_RELEASES.md) and
+[Henan reconstruction](../tooling/henan_reconstruction/README.md).
 These products supplement the archive; they are not recovered historical
 files and do not replace the manuscript's adopted Henan illustration.
 
-The adopted map composition entries are listed in
-[FIGURE_ENTRIES.md](FIGURE_ENTRIES.md). These author scripts have been selected
-for traceability. The [30 November audit](REPRODUCTION_AUDIT.md) identifies
-which display inputs are public and which were only tested locally.
+The adopted map composition entries are listed in the
+[figure and table index](PAPER_REPRODUCTION.md#complete-figure-and-table-index).
+The [reproduction status](REPRODUCTION_AUDIT.md) identifies which display
+inputs are public and which were only tested locally.
 [Display replay](DISPLAY_REPLAY.md) supplies the tested commands and distinguishes
 map rendering from scientific recalculation. [Input sources](MAP_INPUT_SOURCES.md)
 records provider terms and the specific materials still held from redistribution.

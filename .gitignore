@@ -110,7 +110,7 @@ config/recovery_ecuador/
 scripts/*ecuador*
 scripts/sftp_ecuador*
 
-# Local plans, execution records and original-document archives.
+# Internal design/learning notes, plans, execution records and document archives.
 # Public guides stay in docs/; exclude the local archive from packages as well.
 /docs/_work/
 

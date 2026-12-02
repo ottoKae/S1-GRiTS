@@ -54,3 +54,6 @@ Public reusable helpers live in `tools/`; existing standalone audits remain in
 
 公开可复用辅助程序放在 `tools/`，现有独立审计程序保留在 `scripts/`。本地 `tooling/`
 与内部工作记录不进入 Git 或分发包。
+
+Keep public guides in `docs/`. Internal design discussions, plans, learning notes
+and detailed run records belong in the ignored `docs/_work/` directory.

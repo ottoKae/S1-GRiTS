@@ -1,5 +1,5 @@
 {
-  "role": "Historical upper-panel source; not a runtime dependency",
-  "source": "src/q3_mosaic_spatial_plate.py",
-  "sha256": "317db7230f587ff7b197c3c44d3747cd77f4d557cb14639894a48ecc3a88017d"
+  "role": "Historical source of the adopted upper panels; current portable code is identified separately by CODE_MANIFEST",
+  "source": "src/plot_burst_tiles_south_america.py",
+  "sha256": "42d9569e315b50d8c75cf1565bdae863b2185cfcdb81d089c08931d6593b7df7"
 }
