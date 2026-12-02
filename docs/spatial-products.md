@@ -84,7 +84,7 @@ metadata in a frozen MGRS dataset. The compatible candidate is `0.3.1rc1`,
 available from the following pinned public source commit:
 
 ```powershell
-pip install "grits-resolver @ git+https://github.com/ottoKae/GRiTS-Resolver.git@9a92523d8cdbf20ec0b3b377c2265875a6521d73"
+pip install "grits-resolver @ git+https://github.com/ottoKae/GRiTS-Resolver.git@32a8d51e66dc1ce896fe27681ef498e5cdffb1d7"
 python -m s1grits.cli regions export --config /path/to/spatial_config.json --dry-run
 ```
 

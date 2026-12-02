@@ -22,7 +22,7 @@ On Windows PowerShell use `.\.venv-cusum\Scripts\Activate.ps1`; on Linux/macOS u
 
 ```sh
 python -m pip install "numpy==2.2.6" "numba==0.61.2" "nrt==0.3.0" .
-python -m pip install --no-deps "grits-resolver @ git+https://github.com/ottoKae/GRiTS-Resolver.git@9a92523d8cdbf20ec0b3b377c2265875a6521d73"
+python -m pip install --no-deps "grits-resolver @ git+https://github.com/ottoKae/GRiTS-Resolver.git@32a8d51e66dc1ce896fe27681ef498e5cdffb1d7"
 python -m pip check
 python -c "import importlib.metadata as m; from nrt.monitor.cusum import CuSum; from s1grits.analysis import analyze_cusum; print({k:m.version(k) for k in ('s1grits','grits-resolver','nrt','numpy','numba')})"
 python -m s1grits analyze_cusum --help

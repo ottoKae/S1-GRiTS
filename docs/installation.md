@@ -63,14 +63,18 @@ S1-GRiTS includes `s1grits.resolver.CubeResolver` for the local tutorial and bas
 Catalog-based Zarr access. The separate GRiTS-Resolver package is needed by the
 spatial readers and provenance-aware access documented in their guides.
 The compatible candidate used by this checkout's CI is
-`0.3.1rc1`, pinned to a public source commit:
+`0.4.0rc1`, pinned to a public source commit:
 
 ```bash
-python -m pip install "grits-resolver @ git+https://github.com/ottoKae/GRiTS-Resolver.git@9a92523d8cdbf20ec0b3b377c2265875a6521d73"
+python -m pip install "grits-resolver @ git+https://github.com/ottoKae/GRiTS-Resolver.git@32a8d51e66dc1ce896fe27681ef498e5cdffb1d7"
 ```
 
 Install it in the same environment as S1-GRiTS. See [spatial products](spatial-products.md)
 and the [entry-point support matrix](entry_points.md) for the relevant workflows.
+For S1/S2 reads, this candidate validates per-month catalogs, preserves track and
+processing-variant selection, and supports scene targets, native S2 band groups
+and explicit same-month matching. See the
+[S1/S2 alignment guide](https://github.com/ottoKae/GRiTS-Resolver/blob/main/docs/S1_S2_ALIGNMENT_ZH.md).
 
 #### Optional: Jupyter notebook support
 
