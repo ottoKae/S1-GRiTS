@@ -32,6 +32,8 @@ S1-GRiTS reads public OPERA RTC-S1 data from ASF, keeps orbit tracks and process
 
 *S1-GRiTS workflow, Figure 1 of the companion manuscript.*
 
+Changes in Sentinel-1 time series reflect surface dynamics, acquisition conditions, and how observations are organized. Backscatter offsets between tracks can recur across years. Even within a single track, how overlapping bursts are selected or combined can alter the time series at a given pixel. Retaining acquisition identifiers and the original observations allows users to identify, quantify, and trace these effects and to reconstruct time series for their research questions.
+
 > This documentation describes the **V4.0.0**. See [installation](docs/installation.md) for the published package and [migration](docs/migration_v4.md) for upgrading from V3.
 
 ## Core features
