@@ -27,10 +27,12 @@ from __future__ import annotations
 
 import calendar
 from datetime import date as _date
+from datetime import timedelta
 import pandas as pd
 import asf_search as asf
 from warnings import warn
 
+from s1grits.asf_tiles import _check_search_complete, format_polarization
 from s1grits.logger_config import get_logger
 
 logger = get_logger(__name__)
@@ -181,7 +183,7 @@ def parse_time_range_config(
                 f"Invalid months specification: {months}. "
                 "Must be a list of integers between 1 and 12."
             )
-        months = sorted(months)
+        months = sorted(set(months))
 
     time_ranges = []
     for year in years:
@@ -206,16 +208,17 @@ def parse_time_range_config(
                 else:
                     valid_months.append(m)
 
-            if not valid_months:
-                continue  # all months for this year were skipped
-
-            first_month = valid_months[0]
-            last_month = valid_months[-1]
-            last_day = calendar.monthrange(year, last_month)[1]
-            time_ranges.append((
-                f"{year}-{first_month:02d}-01",
-                f"{year}-{last_month:02d}-{last_day:02d}",
-            ))
+            # Merge only consecutive months, never the gaps between them.
+            first = 0
+            for i, month in enumerate(valid_months):
+                if i + 1 < len(valid_months) and valid_months[i + 1] == month + 1:
+                    continue
+                last_day = calendar.monthrange(year, month)[1]
+                time_ranges.append((
+                    f"{year}-{valid_months[first]:02d}-01",
+                    f"{year}-{month:02d}-{last_day:02d}",
+                ))
+                first = i + 1
 
     if months is None:
         logger.info("Processing years: %s", years)
@@ -234,50 +237,30 @@ def detect_earliest_available_date(wkt: str, polarization: str = 'VV+VH') -> str
         polarization: Polarization mode ('VV+VH' or 'HH+HV')
 
     Returns:
-        Earliest available data date string (YYYY-MM-DD), returns None if query fails
-
-    Implementation steps:
-    1. Call asf.search(intersectsWith=wkt, processingLevel='RTC', maxResults=1000)
-    2. Sort by time ascending, take the startTime of the first record
-    3. Search in stages to handle regions with late data availability
+        Earliest date (YYYY-MM-DD), the archive lower bound if the search hits
+        its result limit, or None if the query fails or finds no matching data.
     """
     try:
-        # Search for the earliest RTC-S1 data in stages
-        # Start from Sentinel-1A launch date (2014-04-03) to ensure we get the earliest data
         dates = []
-
-        # Stage 1: Search early years (2014-2018)
+        limit = 1000
         for end_year in [2017, 2018, 2020, 2023]:
-            try:
-                resp = asf.search(
-                    intersectsWith=wkt,
-                    platform=[asf.PLATFORM.SENTINEL1],
-                    processingLevel='RTC',
-                    start='2014-01-01',
-                    end=f'{end_year}-12-31',
-                    maxResults=1000,
-                )
-
-                if resp:
-                    # Extract dates from this batch
-                    for r in resp:
-                        try:
-                            start_time = pd.to_datetime(r.properties['startTime'])
-                            # Check if polarization matches
-                            pol = '+'.join(r.properties['polarization'])
-                            if polarization in [pol, None]:
-                                dates.append(start_time)
-                        except Exception as _e:
-                            logger.debug("Skipping search result: could not parse properties: %s", _e)
-                            continue
-
-                    # If we found data, no need to search further
-                    if dates:
-                        break
-
-            except Exception as e:
-                warn(f"Search failed for period up to {end_year}: {e}")
-                continue
+            resp = asf.search(
+                intersectsWith=wkt,
+                platform=[asf.PLATFORM.SENTINEL1],
+                processingLevel='RTC',
+                start='2014-01-01',
+                end=f'{end_year + 1}-01-01',
+                maxResults=limit,
+            )
+            _check_search_complete(resp)
+            # A capped result need not contain the earliest acquisition.
+            if len(resp) >= limit:
+                return "2014-01-01"
+            for r in resp:
+                if polarization is None or polarization == format_polarization(r.properties['polarization']):
+                    dates.append(pd.to_datetime(r.properties['startTime'], utc=True))
+            if dates:
+                break
 
         if not dates:
             warn(f"No RTC-S1 data found for WKT: {wkt[:50]}...")
@@ -337,27 +320,19 @@ def detect_earliest_available_date_from_mgrs_tiles(
         def _has_rtc_data(start_day: _date, stop_day: _date, max_results: int = 250) -> bool:
             if stop_day < start_day:
                 return False
-            try:
-                resp = asf.geo_search(
-                    operaBurstID=burst_ids,
-                    processingLevel='RTC',
-                    start=start_day.isoformat(),
-                    end=stop_day.isoformat(),
-                    maxResults=max_results,
-                )
-            except Exception as _qe:
-                warn(
-                    f"Search failed for MGRS tiles {mgrs_tile_ids} "
-                    f"({start_day} to {stop_day}): {_qe}"
-                )
-                return False
-            if not resp:
-                return False
+            resp = asf.geo_search(
+                operaBurstID=burst_ids,
+                processingLevel='RTC',
+                start=start_day.isoformat(),
+                end=(stop_day + timedelta(days=1)).isoformat(),
+                maxResults=max_results,
+            )
+            _check_search_complete(resp)
 
             # Do not require an exact polarization match here. This function is
             # only choosing a safe lower bound for the later exact metadata
             # query, which still applies the requested polarization filter.
-            return True
+            return bool(resp)
 
         found_year: int | None = None
         for year in range(first_year, last_year + 1):
@@ -395,7 +370,7 @@ def detect_earliest_available_date_from_mgrs_tiles(
         return earliest
 
     except Exception as e:
-        warn(f"Failed to detect earliest available data from MGRS tiles: {e}")
+        warn(f"Failed to detect earliest available data from MGRS tiles {mgrs_tile_ids}: {e}")
         return None
 
 

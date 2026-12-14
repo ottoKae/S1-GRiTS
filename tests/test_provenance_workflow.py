@@ -168,6 +168,46 @@ def _forbid_image_writes(monkeypatch):
     monkeypatch.setattr(zarr.Array, "resize", forbidden)
 
 
+def test_inventory_accepts_only_the_matching_legacy_scene_grid(case):
+    from s1grits.provenance_inventory import collect_inventory
+
+    case.config["metadata"]["provenance"]["enabled"] = False
+    case.config["processing"]["monthly"]["only"] = False
+    case.rows = [row for row in case.rows if row["track_number"] == 18]
+    assert case.run()[TILE]["status"] == "success"
+    store, = case.root.glob("*/scenes_*/zarr/*.zarr")
+    group = zarr.open_group(store, mode="r+")
+    relative = store.relative_to(case.root).as_posix()
+    # Pre-4.1 scene ID for this 4 x 3 grid, without the resolution field.
+    group.attrs["grid_id"] = "ad46b99d4981"
+    before = _snapshot(case.root)
+    inventory = collect_inventory(case.root, store_paths=[relative])
+    assert {row["grid_id"] for row in inventory["outputs"]} == {"ad46b99d4981"}
+    assert _snapshot(case.root) == before
+    group.attrs["grid_id"] = "wrong"
+    with pytest.raises(ValueError, match="grid identity"):
+        collect_inventory(case.root, store_paths=[relative])
+
+
+def test_empty_query_and_legacy_empty_plan_require_requery(case):
+    rows, case.rows = case.rows, []
+    with pytest.raises(RuntimeError, match="No data"):
+        case.run()
+    batch = case.root / "provenance/batches/batch-initial.json"
+    state = json.loads(batch.read_text(encoding="utf-8"))
+    assert not state["plans"] and state["results"] is None
+
+    state["plans"][TILE] = {"direction": "ASCENDING", "operations": {}}
+    batch.write_text(json.dumps(state), encoding="utf-8")
+    case.rows = [dict(row, orbit_pass="DESCENDING") for row in rows]
+    with pytest.raises(RuntimeError, match="No data"):
+        case.run()
+    assert not json.loads(batch.read_text(encoding="utf-8"))["plans"]
+    case.rows = rows
+    result = case.run()[TILE]
+    assert result["written_months"] == ["2025-01", "2025-02"]
+
+
 def test_real_yaml_multiple_months_tracks_and_native_numerical_parity(case):
     assert find_unknown_config_keys(case.config) == []
     result = case.run()

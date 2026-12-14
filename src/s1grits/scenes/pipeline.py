@@ -44,10 +44,10 @@ from s1grits.adapters import (
     filter_by_flight_direction,
     validate_url_pairs,
 )
+from s1grits.canonical_catalog_schema import deduplicate_catalog
 from s1grits.asf_io import (
     get_band_names,
     load_and_despeckle_rtc_strict,
-    load_rtc_band_strict,
     _mgrs_to_utm_epsg,
 )
 from s1grits.memory_manager import (
@@ -114,6 +114,7 @@ from s1grits.scenes.store import (  # noqa: F401
     _zarr_append,
 )
 from s1grits.scenes.qc import (  # noqa: F401
+    DEFAULT_INTERIOR_HOLE_MAX_FRAC,
     _burst_coverage_status,
     _burst_subswath_index,
     _estimate_interior_hole_frac,
@@ -165,8 +166,6 @@ from s1grits.scenes.support import (  # noqa: F401
     _resolve_download_workers,
     _resolve_max_workers,
     _rss_mb,
-    _sanitize_band_arrays,
-    _sanitize_prof_arrays,
     _save_footprint_cache,
     _spatial_filters_enabled,
 )
@@ -176,21 +175,14 @@ console = Console(legacy_windows=True, no_color=False)
 
 
 def _valid_clean_indices_from_scene_records(
-    clean_dates: list,
+    clean_source_rows: list[int],
+    df_batch: pd.DataFrame,
     scene_records: list[dict],
 ) -> set[int]:
-    """Map scene catalog records that passed QC back to clean_dates indices."""
-    valid_keys: set[str] = set()
-    for rec in scene_records:
-        dt = rec.get('datetime')
-        if dt is not None:
-            valid_keys.add(_clean_date_key(dt))
-
-    valid_indices: set[int] = set()
-    for idx, clean_dt in enumerate(clean_dates):
-        if _clean_date_key(clean_dt) in valid_keys:
-            valid_indices.add(idx)
-    return valid_indices
+    """A scene timestamp represents the first burst only. Keep all accepted sources."""
+    products = {product for rec in scene_records for product in rec["opera_ids"]}
+    accepted = set(df_batch.loc[df_batch["opera_id"].isin(products), "_source_row"])
+    return {i for i, row in enumerate(clean_source_rows) if row in accepted}
 
 def _prefilter_metadata_incomplete_acquisitions(
     mgrs_tile_id: str,
@@ -202,7 +194,7 @@ def _prefilter_metadata_incomplete_acquisitions(
     incomplete_policy: str = "skip",
     incomplete_sink: list | None = None,
     console_obj: Console | None = None,
-    interior_hole_max_frac: float = 0.0,
+    interior_hole_max_frac: float = DEFAULT_INTERIOR_HOLE_MAX_FRAC,
     burst_geoms: dict | None = None,
     tile_geom=None,
 ) -> pd.DataFrame:
@@ -346,16 +338,19 @@ def _prepare_valid_clean_indices_for_monthly(
     track_footprint_ids: dict | None = None,
     incomplete_policy: str = "skip",
     incomplete_sink: list | None = None,
-    interior_hole_max_frac: float = 0.005,
+    interior_hole_max_frac: float = DEFAULT_INTERIOR_HOLE_MAX_FRAC,
     console_obj: Console | None = None,
     resampling_method: str = "nearest",
     clean_source_rows: list[int] | None = None,
+    reuse_aligned_vv: bool = False,
 ) -> set[int]:
     """
     Run acquisition-level QC without writing scenes.
 
     This mirrors the hole/incomplete-acquisition checks in the scenes writer so
     smonthly-only mode can exclude bad acquisitions before compositing.
+    With reuse_aligned_vv, replace the caller's VV arrays and profiles in place
+    for the same batch's validity probe and blockwise writer.
     """
     _acq_group_to_rows: dict[tuple, list] = {}
     for _, row in df_rtc_ts.iterrows():
@@ -395,10 +390,14 @@ def _prepare_valid_clean_indices_for_monthly(
     # QC evaluates the same target pixels that will be written.  Pre-aligning
     # here makes 10 m validity decisions use the same bilinear kernel as the
     # product writer and retains the one-warp-per-source performance bound.
-    final_vv, prof_vv = _prealign_scenes_to_master_grid(
+    aligned_vv, aligned_prof = _prealign_scenes_to_master_grid(
         final_vv, prof_vv, transform, target_crs, height, width,
         resampling=_resampling,
     )
+    if reuse_aligned_vv:
+        final_vv[:], prof_vv[:] = aligned_vv, aligned_prof
+    else:
+        final_vv, prof_vv = aligned_vv, aligned_prof
     valid_indices: set[int] = set()
     # Per-scene master-grid footprints for windowed hole QC; the denominator
     # stays the full tile so windowed fractions match the full-tile measure.
@@ -419,13 +418,12 @@ def _prepare_valid_clean_indices_for_monthly(
         _date_label = acq_ts.strftime('%Y-%m-%d')
 
         indices: list[int] = []
-        for r in rows:
-            if clean_source_rows is not None:
-                source_row = int(r["_source_row"])
-                if source_row in _source_to_clean_idx:
-                    indices.append(_source_to_clean_idx[source_row])
-            else:
-                indices.extend(_dt_str_to_clean_idx.get(_clean_date_key(r['acq_dt']), []))
+        if clean_source_rows is not None:
+            indices = [_source_to_clean_idx[r["_source_row"]] for r in rows
+                       if r["_source_row"] in _source_to_clean_idx]
+        else:
+            for key in dict.fromkeys(_clean_date_key(r["acq_dt"]) for r in rows):
+                indices.extend(_dt_str_to_clean_idx.get(key, []))
 
         _track_tok_raw = str(rows[0]['track_token']) if rows else 'UNK'
         n_bursts = len(rows)
@@ -670,11 +668,6 @@ def process_single_scenes_tile(
         _dropped_tracks = list(getattr(df_rtc_ts, 'attrs', {}).get('coverage_dropped', []))
 
         if df_rtc_ts.empty:
-            if tracking is not None:
-                tracking.register_candidates(
-                    mgrs_tile_id, str(config.get("roi", {}).get("flight_direction") or "UNKNOWN").upper(),
-                    df_rtc_ts,
-                )
             return {
                 'status': 'failed', 'error': 'No data available',
                 'tile_dir': None, 'catalog_path': None,
@@ -689,8 +682,6 @@ def process_single_scenes_tile(
         if flight_direction:
             df_rtc_ts = filter_by_flight_direction(df_rtc_ts, flight_direction)
             if df_rtc_ts.empty:
-                if tracking is not None:
-                    tracking.register_candidates(mgrs_tile_id, str(flight_direction).upper(), df_rtc_ts)
                 return {
                     'status': 'failed',
                     'error': f'No data for flight direction {flight_direction}',
@@ -761,9 +752,10 @@ def process_single_scenes_tile(
         tile_dir.mkdir(parents=True, exist_ok=True)
 
         # Forward consistency check: Zarr exists but catalog missing → auto-rebuild
-        _tile_cat = tile_dir / 'catalog.parquet'
+        tile_catalog_path = tile_dir / 'catalog.parquet'
+        df_existing = pd.read_parquet(tile_catalog_path) if tile_catalog_path.exists() else None
         _any_zarr = list(tile_dir.glob('scenes_*/zarr/*.zarr')) + list(tile_dir.glob('smonthly_*/zarr/*.zarr'))
-        if _any_zarr and not _tile_cat.exists():
+        if _any_zarr and df_existing is None:
             logger.warning("[Recovery] Zarr found but catalog missing for %s", mgrs_tile_id)
             logger.warning(
                 "[Recovery] Deferring catalog resync until after the workflow "
@@ -834,7 +826,7 @@ def process_single_scenes_tile(
         # persisted footprint store: it grows monotonically as runs accumulate
         # and as ASF latency fills in, so we don't re-query history every run.
         interior_hole_max_frac = float(
-            processing_config.get("interior_hole_max_frac", 0.005)
+            processing_config.get("interior_hole_max_frac", DEFAULT_INTERIOR_HOLE_MAX_FRAC)
         )
         _fp_ids: dict[str, set] = {}
         if {'track_token', 'jpl_burst_id'}.issubset(df_rtc_ts.columns):
@@ -844,9 +836,8 @@ def process_single_scenes_tile(
                 )
         # Merge in burst ids already persisted in the tile catalog.
         try:
-            _cat_path = tile_dir / 'catalog.parquet'
-            if _cat_path.exists():
-                _cat = pd.read_parquet(_cat_path)
+            if df_existing is not None:
+                _cat = df_existing
                 if 'product_type' in _cat.columns:
                     _cat = _cat[_cat['product_type'].isin(['scenes', 'smonthly'])]
                 import re as _re
@@ -960,6 +951,16 @@ def process_single_scenes_tile(
                 "processing.monthly.enabled=true"
             )
         write_scenes = not monthly_only
+        existing_scene_sources = {}
+        if write_scenes and not strategy_enabled and df_existing is not None:
+            # FIRST stores the ordered source IDs in the catalog, not the Zarr.
+            columns = ["item_id", "zarr_path", "opera_ids"]
+            known = df_existing.reindex(columns=columns).dropna()
+            tile_path = tile_dir.absolute()
+            for item, path, sources in known.itertuples(index=False, name=None):
+                if isinstance(sources, (list, np.ndarray)) and len(sources):
+                    path = str(path).replace("\\", "/").removeprefix(f"{mgrs_tile_id}/")
+                    existing_scene_sources[item, tile_path / path] = list(sources)
         logger.info(
             "Scenes workflow products: scenes=%s, smonthly=%s, monthly_only=%s",
             "enabled" if write_scenes else "disabled",
@@ -988,7 +989,7 @@ def process_single_scenes_tile(
         # global ASF connection budget across the tile-level worker pool.
         _parallel_cfg = config.get('parallel', {})
         _tile_workers = (
-            int(_parallel_cfg.get('max_workers', 2))
+            _resolve_max_workers(_parallel_cfg.get('max_workers', 2))
             if _parallel_cfg.get('enabled', False) else 1
         )
         _max_workers = _resolve_download_workers(
@@ -1097,23 +1098,9 @@ def process_single_scenes_tile(
                 _master_width, _master_height, mgrs_tile_id,
             )
         _metadata_prefilter = monthly_only and monthly_enabled and not write_scenes
-        # Default path downloads VV/VH concurrently. The old VV-first branch is
-        # intentionally off by default because clean tiles rarely save VH
-        # downloads, and sequential VV then VH doubles wall-clock network time.
-        _vv_first_qc = False
 
         def _fetch_batch(batch_idx: int, batch_dates: list) -> dict | None:
-            """Prepare and download ONE batch; returns its arrays or None.
-
-            This is the producer half of the batch loop, extracted so a
-            one-batch download prefetch can run it on a background thread
-            while the main thread composites the previous batch (see
-            _iter_prefetched). It is prefetch-safe: it only reads the
-            enclosing scope and appends to _incomplete_acqs (list.append is
-            atomic under the GIL). Returns None when the batch has no valid
-            URL pairs or its download failed — the historical 'continue'
-            cases.
-            """
+            """Return paired data, a download error, or None after input screening."""
             logger.info("--- Batch %d/%d ---", batch_idx, len(date_batches))
 
             with _phase_timer(
@@ -1146,8 +1133,6 @@ def process_single_scenes_tile(
                 if tracking is None:
                     df_batch['_source_row'] = np.arange(len(df_batch), dtype=np.int64)
             df_input = adapt_enumerator_to_distmetrics(df_batch)
-            if '_source_row' not in df_input.columns:
-                df_input['_source_row'] = np.arange(len(df_input), dtype=np.int64)
             df_input = validate_url_pairs(df_input)
 
             if df_input.empty:
@@ -1157,62 +1142,33 @@ def process_single_scenes_tile(
                 return None
 
             # Download with batch-level retry
-            _batch_success = False
-            final_vv = final_vh = clean_dates = None
-            prof_vv = prof_vh = None
-            _copol_source_indices: list[int] | None = None
-            clean_source_rows: list[int] | None = None
-            for _attempt in range(_batch_max_retries + 1):
+            attempts = max(1, _batch_max_retries + 1)
+            for _attempt in range(attempts):
                 try:
                     logger.info(
                         "[DOWNLOAD] Batch %d/%d: Starting download of %d scenes (attempt %d/%d)",
-                        batch_idx, len(date_batches), len(df_input), _attempt + 1, _batch_max_retries + 1
+                        batch_idx, len(date_batches), len(df_input), _attempt + 1, attempts
                     )
 
-                    if _vv_first_qc:
-                        with _phase_timer(
-                            "download.copol",
-                            tile=mgrs_tile_id,
-                            batch=f"{batch_idx}/{len(date_batches)}",
-                            scenes=len(df_input),
-                        ):
-                            (
-                                final_vv, prof_vv, clean_dates, _copol_source_indices
-                            ) = load_rtc_band_strict(
-                                df_input,
-                                band="copol",
-                                max_workers=_max_workers,
-                                do_despeckle=False,
-                                despeckle_method=_despeckle_method,
-                                despeckle_kwargs=_despeckle_kwargs,
-                                scene_max_retries=_scene_max_retries,
-                                max_failed_ratio=_max_failed_ratio,
-                                retry_timeout_seconds=_scene_retry_timeout,
-                            )
-                        final_vh, prof_vh = [], []
-                    else:
-                        with _phase_timer(
-                            "download.strict_vv_vh",
-                            tile=mgrs_tile_id,
-                            batch=f"{batch_idx}/{len(date_batches)}",
-                            scenes=len(df_input),
-                        ):
-                            loaded = load_and_despeckle_rtc_strict(
-                                df_input,
-                                max_workers=_max_workers,
-                                do_despeckle=False,  # despeckle after mosaic, not per-burst
-                                despeckle_method=_despeckle_method,
-                                despeckle_kwargs=_despeckle_kwargs,
-                                scene_max_retries=_scene_max_retries,
-                                max_failed_ratio=_max_failed_ratio,
-                                retry_timeout_seconds=_scene_retry_timeout,
-                                **({"return_source_indices": True} if tracking is not None or strategy_enabled else {}),
-                            )
-                            if tracking is not None or strategy_enabled:
-                                final_vv, prof_vv, final_vh, prof_vh, clean_dates, positions = loaded
-                                clean_source_rows = df_input.iloc[positions]["_source_row"].astype(int).tolist()
-                            else:
-                                final_vv, prof_vv, final_vh, prof_vh, clean_dates = loaded
+                    with _phase_timer(
+                        "download.strict_vv_vh",
+                        tile=mgrs_tile_id,
+                        batch=f"{batch_idx}/{len(date_batches)}",
+                        scenes=len(df_input),
+                    ):
+                        loaded = load_and_despeckle_rtc_strict(
+                            df_input,
+                            max_workers=_max_workers,
+                            do_despeckle=False,  # despeckle after mosaic, not per-burst
+                            despeckle_method=_despeckle_method,
+                            despeckle_kwargs=_despeckle_kwargs,
+                            scene_max_retries=_scene_max_retries,
+                            max_failed_ratio=_max_failed_ratio,
+                            retry_timeout_seconds=_scene_retry_timeout,
+                            return_source_indices=True,
+                        )
+                        final_vv, prof_vv, final_vh, prof_vh, clean_dates, positions = loaded
+                        clean_source_rows = df_input.iloc[positions]["_source_row"].astype(int).tolist()
 
                     logger.info(
                         "[DOWNLOAD] Batch %d/%d complete: final_vv=%d, prof_vv=%d, "
@@ -1221,75 +1177,23 @@ def process_single_scenes_tile(
                         len(final_vv), len(prof_vv), len(final_vh), len(prof_vh), len(clean_dates)
                     )
 
-                    # Critical check: Detect empty download results
-                    if len(final_vv) == 0 or len(prof_vv) == 0:
-                        logger.error(
-                            "[DOWNLOAD] *** CRITICAL: Batch %d/%d returned EMPTY arrays! ***",
-                            batch_idx, len(date_batches)
-                        )
-                        logger.error(
-                            "[DOWNLOAD] Expected %d scenes, got final_vv=%d, prof_vv=%d",
-                            len(df_input), len(final_vv), len(prof_vv)
-                        )
-                        logger.error(
-                            "[DOWNLOAD] Possible causes: "
-                            "(1) All scenes failed download (network/ASF issue), "
-                            "(2) max_failed_ratio=%.2f exceeded, "
-                            "(3) ASF rate limiting. "
-                            "Check worker logs for details.",
-                            _max_failed_ratio
-                        )
-
-                        # Treat as batch failure, will retry if attempts remain
-                        raise ValueError(
-                            f"Batch {batch_idx}: No scenes downloaded. "
-                            f"Cannot proceed with grid generation."
-                        )
-
-                    _batch_success = True
+                    if not final_vv or not prof_vv or not clean_dates:
+                        raise RuntimeError("No paired scenes downloaded")
                     break
-                except RuntimeError as _err:
-                    if _attempt < _batch_max_retries:
-                        _wait = 30 * (2 ** _attempt)
-                        logger.warning(
-                            "Batch %d attempt %d/%d failed: %s. "
-                            "Retrying in %ds...",
-                            batch_idx, _attempt + 1,
-                            _batch_max_retries + 1, _err, _wait,
-                        )
-                        time.sleep(_wait)
-                    else:
-                        logger.error(
-                            "Batch %d failed after %d attempts: %s. Skipping.",
-                            batch_idx, _batch_max_retries + 1, _err,
-                        )
-
-            if not _batch_success or not clean_dates:
-                if tracking is not None:
-                    raise RuntimeError(f"tracked batch {batch_idx} failed to load paired source arrays")
-                logger.warning(
-                    "Batch %d skipped (download failed)", batch_idx
-                )
-                return None
+                except RuntimeError as exc:
+                    if _attempt + 1 == attempts:
+                        return {"error": f"Batch {batch_idx} failed after {attempts} attempt(s): {exc}"}
+                    _wait = 30 * (2 ** _attempt)
+                    logger.warning(
+                        "Batch %d attempt %d/%d failed: %s. Retrying in %ds...",
+                        batch_idx, _attempt + 1, attempts, exc, _wait,
+                    )
+                    time.sleep(_wait)
 
             _console.print(
                 f"[dim]    Batch {batch_idx}/{len(date_batches)}: "
                 f"{len(clean_dates)} scene(s) downloaded[/dim]"
             )
-
-            if _vv_first_qc:
-                with _phase_timer(
-                    "profiles.sanitize.copol",
-                    tile=mgrs_tile_id,
-                    batch=f"{batch_idx}/{len(date_batches)}",
-                ):
-                    final_vv, prof_vv, clean_dates, _copol_source_indices = _sanitize_band_arrays(
-                        final_vv, prof_vv, clean_dates, _copol_source_indices
-                    )
-                # Keep the legacy paired-profile diagnostic path satisfied until
-                # QC has selected acquisitions and real crosspol is downloaded.
-                final_vh = [np.empty((0, 0), dtype=np.float32) for _ in final_vv]
-                prof_vh = list(prof_vv)
 
             # ================================================================
             # DIAGNOSTIC: Check prof_arr structure for contamination
@@ -1374,18 +1278,13 @@ def process_single_scenes_tile(
                 logger.warning("[DIAG] Applying automatic sanitization...")
 
                 # Preserve candidate metadata while filtering exact paired source rows.
-                if tracking is not None or strategy_enabled:
-                    keep_indices = [i for i in range(len(final_vv)) if i not in problematic_indices]
-                    final_vv = [final_vv[i] for i in keep_indices]
-                    prof_vv = [prof_vv[i] for i in keep_indices]
-                    final_vh = [final_vh[i] for i in keep_indices]
-                    prof_vh = [prof_vh[i] for i in keep_indices]
-                    clean_dates = [clean_dates[i] for i in keep_indices]
-                    clean_source_rows = [clean_source_rows[i] for i in keep_indices]
-                else:
-                    final_vv, prof_vv, final_vh, prof_vh, clean_dates, df_batch = _sanitize_prof_arrays(
-                        final_vv, prof_vv, final_vh, prof_vh, clean_dates, df_batch
-                    )
+                keep_indices = [i for i in range(len(final_vv)) if i not in problematic_indices]
+                final_vv = [final_vv[i] for i in keep_indices]
+                prof_vv = [prof_vv[i] for i in keep_indices]
+                final_vh = [final_vh[i] for i in keep_indices]
+                prof_vh = [prof_vh[i] for i in keep_indices]
+                clean_dates = [clean_dates[i] for i in keep_indices]
+                clean_source_rows = [clean_source_rows[i] for i in keep_indices]
 
                 logger.info(
                     "[DIAG] Sanitization complete: %d → %d valid scenes",
@@ -1413,26 +1312,14 @@ def process_single_scenes_tile(
 
             return {
                 'df_batch': df_batch,
-                'df_input': df_input,
                 'final_vv': final_vv, 'prof_vv': prof_vv,
                 'final_vh': final_vh, 'prof_vh': prof_vh,
                 'clean_dates': clean_dates,
-                'copol_source_indices': _copol_source_indices,
                 'clean_source_rows': clean_source_rows,
                 'candidate_frame': candidate_frame,
             }
 
-        # One-batch download prefetch (opt-in): while the main thread runs
-        # QC/composite/write for batch N, a background thread prepares and
-        # downloads batch N+1. Peak memory grows by ONE extra batch, so keep
-        # batch strategy sizing in mind (the demand-aware 'auto' strategy
-        # accounts for this automatically via resident_batches=2). Disabled
-        # for the sequential VV-first QC path, which re-enters the download
-        # pool mid-consume.
-        _prefetch_enabled = bool(
-            (config.get('memory', {}) or {}).get('download_prefetch', False)
-        ) and not _vv_first_qc
-        if _prefetch_enabled:
+        if _prefetch_cfg:
             logger.info(
                 "[Prefetch] Download prefetch enabled: batch N+1 downloads on "
                 "a background thread while batch N is composited (one extra "
@@ -1444,22 +1331,28 @@ def process_single_scenes_tile(
         # end and returned in the result dict — so a production run leaves an
         # auditable record of what the memory model actually did.
         _peak_rss_mb = _rss_mb() or 0.0
-
+        batch_error = None
         for batch_idx, _fetched in _iter_prefetched(
-            date_batches, _fetch_batch, _prefetch_enabled
+            date_batches, _fetch_batch, _prefetch_cfg
         ):
             _peak_rss_mb = max(_peak_rss_mb, _rss_mb() or 0.0)
             if _fetched is None:
                 continue
+            if "error" in _fetched:
+                batch_error = _fetched["error"]
+                if tracking is not None:
+                    raise RuntimeError(batch_error)
+                # Register completed batches before returning failure. Stop here
+                # so a retry can append the missing dates in chronological order.
+                logger.error("%s: %s", mgrs_tile_id, batch_error)
+                break
             df_batch = _fetched['df_batch']
-            df_input = _fetched['df_input']
             final_vv = _fetched['final_vv']
             prof_vv = _fetched['prof_vv']
             final_vh = _fetched['final_vh']
             prof_vh = _fetched['prof_vh']
             clean_dates = _fetched['clean_dates']
-            _copol_source_indices = _fetched['copol_source_indices']
-            clean_source_rows = _fetched.get('clean_source_rows')
+            clean_source_rows = _fetched['clean_source_rows']
             candidate_frame = _fetched.get('candidate_frame')
             del _fetched
 
@@ -1571,21 +1464,21 @@ def process_single_scenes_tile(
                     rebuild_on_mismatch=overwrite,
                     blockwise_threads=scenes_blockwise_threads,
                     resampling_method=resampling_method,
-                    **({'intra_pass_method': intra_pass_method,
-                        'clean_source_rows': clean_source_rows} if strategy_enabled else {}),
+                    clean_source_rows=clean_source_rows,
+                    intra_pass_method=intra_pass_method,
+                    existing_scene_sources=existing_scene_sources,
                     **({'looks_assets': looks_assets} if looks_assets is not None else {}),
                 )
                 all_scenes_records.extend(scenes_recs)
                 if monthly_enabled:
                     valid_clean_indices = _valid_clean_indices_from_scene_records(
-                        clean_dates, scenes_recs
+                        clean_source_rows, df_batch, scenes_recs
                     )
             elif monthly_enabled:
                 with _phase_timer(
                     "qc.acquisitions",
                     tile=mgrs_tile_id,
                     batch=f"{batch_idx}/{len(date_batches)}",
-                    vv_only=_vv_first_qc,
                 ):
                     valid_clean_indices = _prepare_valid_clean_indices_for_monthly(
                         mgrs_tile_id, direction_label,
@@ -1603,70 +1496,9 @@ def process_single_scenes_tile(
                         interior_hole_max_frac=interior_hole_max_frac,
                         console_obj=_console,
                         resampling_method=resampling_method,
-                        **({"clean_source_rows": clean_source_rows} if tracking is not None else {}),
-                    )
-
-                if _vv_first_qc:
-                    if not valid_clean_indices:
-                        logger.warning(
-                            "Batch %d/%d has no QC-passing acquisitions after VV-only QC",
-                            batch_idx, len(date_batches),
-                        )
-                        if _clear_cache:
-                            del final_vv, final_vh, df_batch, df_input
-                            gc.collect()
-                        continue
-
-                    qc_indices = sorted(valid_clean_indices)
-                    if _copol_source_indices is None:
-                        raise RuntimeError("VV-first QC lost source index mapping")
-
-                    final_vv_qc = [final_vv[i] for i in qc_indices]
-                    prof_vv_qc = [prof_vv[i] for i in qc_indices]
-                    source_positions = [int(_copol_source_indices[i]) for i in qc_indices]
-                    df_input_cross = df_input.iloc[source_positions].copy().reset_index(drop=True)
-
-                    with _phase_timer(
-                        "download.crosspol_after_qc",
-                        tile=mgrs_tile_id,
-                        batch=f"{batch_idx}/{len(date_batches)}",
-                        scenes=len(df_input_cross),
-                    ):
-                        final_vh, prof_vh, vh_dates, vh_source_indices = load_rtc_band_strict(
-                            df_input_cross,
-                            band="crosspol",
-                            max_workers=_max_workers,
-                            do_despeckle=False,
-                            despeckle_method=_despeckle_method,
-                            despeckle_kwargs=_despeckle_kwargs,
-                            scene_max_retries=_scene_max_retries,
-                            max_failed_ratio=_max_failed_ratio,
-                            retry_timeout_seconds=_scene_retry_timeout,
-                        )
-                        final_vh, prof_vh, vh_dates, vh_source_indices = _sanitize_band_arrays(
-                            final_vh, prof_vh, vh_dates, vh_source_indices
-                        )
-
-                    if not vh_source_indices:
-                        logger.warning(
-                            "Batch %d/%d has no crosspol data after VV QC",
-                            batch_idx, len(date_batches),
-                        )
-                        if _clear_cache:
-                            del final_vv, final_vh, df_batch, df_input
-                            gc.collect()
-                        continue
-
-                    final_vv = [final_vv_qc[i] for i in vh_source_indices]
-                    prof_vv = [prof_vv_qc[i] for i in vh_source_indices]
-                    clean_dates = list(vh_dates)
-                    source_positions = [source_positions[i] for i in vh_source_indices]
-                    source_rows = df_input.iloc[source_positions]['_source_row'].astype(int).tolist()
-                    df_batch = df_batch.iloc[source_rows].copy().reset_index(drop=True)
-                    valid_clean_indices = set(range(len(clean_dates)))
-                    logger.info(
-                        "VV-first QC retained %d acquisition rows; crosspol retained %d rows",
-                        len(qc_indices), len(clean_dates),
+                        clean_source_rows=clean_source_rows,
+                        # Tracked writes must bind the original source before warping.
+                        reuse_aligned_vv=tracking is None and not smonthly_spatial_legacy,
                     )
 
             # Write smonthly/ output (conditional)
@@ -1713,11 +1545,14 @@ def process_single_scenes_tile(
                             clean_source_rows=clean_source_rows,
                         )
                     else:
-                        monthly_recs = _write_monthly_output_scenes(**monthly_writer_kwargs)
+                        monthly_recs = _write_monthly_output_scenes(
+                            **monthly_writer_kwargs, clean_source_rows=clean_source_rows,
+                        )
+                del monthly_writer_kwargs  # Otherwise holds aligned arrays through the next batch's QC.
                 all_monthly_records.extend(monthly_recs)
 
             if _clear_cache:
-                del final_vv, final_vh, df_batch, df_input
+                del final_vv, final_vh, df_batch
                 gc.collect()
                 # References dropped above: reclaim this batch's spill files
                 # so disk stays bounded at ~one batch (+ prefetch slot). With
@@ -1752,7 +1587,6 @@ def process_single_scenes_tile(
                 )
 
         if tracking is not None:
-            tile_catalog_path = tile_dir / "catalog.parquet"
             return {
                 "status": "success", "error": None, "tile_dir": str(tile_dir),
                 "catalog_path": str(tile_catalog_path) if tile_catalog_path.exists() else None,
@@ -1776,7 +1610,7 @@ def process_single_scenes_tile(
         if all_monthly_records:
             dfs_new.append(pd.DataFrame(all_monthly_records))
 
-        tile_catalog_path = tile_dir / 'catalog.parquet'
+        status = 'failed' if batch_error else 'success'
         if not dfs_new:
             logger.warning(
                 "No scene or smonthly records were produced for %s; "
@@ -1784,10 +1618,10 @@ def process_single_scenes_tile(
                 mgrs_tile_id,
             )
             return {
-                'status':         'success',
-                'error':          None,
+                'status':         status,
+                'error':          batch_error,
                 'tile_dir':       str(tile_dir),
-                'catalog_path':   str(tile_catalog_path) if tile_catalog_path.exists() else None,
+                'catalog_path':   str(tile_catalog_path) if not batch_error and tile_catalog_path.exists() else None,
                 'written_scenes': len(all_scenes_records),
                 'written_months': [],
                 'dropped_tracks': _dropped_tracks,
@@ -1802,51 +1636,15 @@ def process_single_scenes_tile(
         # newly regenerated records must win on conflicting keys (keep='last')
         # without discarding sibling products. overwrite governs raster outputs,
         # not the catalog index.
-        df_existing = None
-        if tile_catalog_path.exists():
-            try:
-                df_existing = pd.read_parquet(tile_catalog_path)
-            except Exception as _e:
-                logger.warning(
-                    "Could not read existing tile catalog %s; writing new "
-                    "records only: %s", tile_catalog_path, _e,
-                )
-                df_existing = None
-
         if df_existing is not None:
             try:
                 df_merged = pd.concat([df_existing, df_new], ignore_index=True)
-                # Normalise temporal columns to tz-naive so tz-aware records
-                # left by older builds and tz-naive new records sort together.
-                for _tcol in ('datetime', 'start_datetime', 'end_datetime'):
-                    if _tcol in df_merged.columns:
-                        df_merged[_tcol] = pd.to_datetime(
-                            df_merged[_tcol], utc=True, errors='coerce'
-                        ).dt.tz_localize(None)
-                # Dedup: keep new records over old on key columns
-                dedup_keys = [
-                    k for k in ['tile_id', 'flight_direction',
-                                'datetime', 'product_type', 'month']
-                    if k in df_merged.columns
-                ]
-                if strategy_enabled:
-                    dedup_keys += ['processing_signature', 'geometry_group_id']
-                if dedup_keys:
-                    before = len(df_merged)
-                    df_merged = df_merged.drop_duplicates(
-                        subset=dedup_keys, keep='last',
-                    )
-                    added = len(df_merged) - len(df_existing)
-                    dropped = before - len(df_merged)
-                    logger.info(
-                        "Tile catalog: merged %d existing + %d new → %d rows "
-                        "(+%d added, %d dedup dropped)",
-                        len(df_existing), len(df_new), len(df_merged),
-                        added, dropped,
-                    )
-                df_catalog = df_merged.sort_values(
-                    [k for k in dedup_keys if k in df_merged.columns]
+                df_catalog = deduplicate_catalog(df_merged).sort_values(
+                    ['tile_id', 'flight_direction', 'datetime', 'product_type', 'month'],
+                    kind='stable',
                 ).reset_index(drop=True)
+                logger.info("Tile catalog: merged %d existing + %d new → %d rows",
+                            len(df_existing), len(df_new), len(df_catalog))
             except Exception as _e:
                 # Never silently drop existing data: keep the union (new wins
                 # via order) even if dedup/sort fails for some reason.
@@ -1856,7 +1654,7 @@ def process_single_scenes_tile(
                 )
                 df_catalog = pd.concat([df_existing, df_new], ignore_index=True)
         else:
-            df_catalog = df_new
+            df_catalog = deduplicate_catalog(df_new)
 
         with _phase_timer("catalog.write_tile", tile=mgrs_tile_id, rows=len(df_catalog)):
             from s1grits.atomic_write import atomic_write_parquet
@@ -1865,7 +1663,8 @@ def process_single_scenes_tile(
                 "Tile catalog written: %s (%d rows)", tile_catalog_path, len(df_catalog)
             )
 
-        _console.print(f"[dim]  Done: {tile_dir}[/dim]")
+        if not batch_error:
+            _console.print(f"[dim]  Done: {tile_dir}[/dim]")
 
         _peak_rss_mb = max(_peak_rss_mb, _rss_mb() or 0.0)
         if _peak_rss_mb:
@@ -1875,8 +1674,8 @@ def process_single_scenes_tile(
             )
 
         return {
-            'status':         'success',
-            'error':          None,
+            'status':         status,
+            'error':          batch_error,
             'tile_dir':       str(tile_dir),
             'catalog_path':   str(tile_catalog_path),
             'written_scenes': len(all_scenes_records),

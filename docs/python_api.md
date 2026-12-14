@@ -92,6 +92,7 @@ The following helpers operate on already selected data. Their source docstrings 
 | `s1grits.analysis` | `plot_timeseries_figure`, `plot_orbit_comparison`, `plot_monthly_preview`: [plotting](../src/s1grits/analysis/plotting.py). Select each product and spatial location before comparing observations. |
 | `s1grits.analysis` | `validate_cog_file`, `validate_zarr_structure`, `check_data_integrity`: [file checks](../src/s1grits/analysis/validation.py). Their reports describe the checks performed, not scientific accuracy. |
 | `s1grits.analysis` | `validate_catalog(catalog_path)`, `get_catalog_statistics(catalog_path)`: [Catalog checks and summaries](../src/s1grits/analysis/catalog.py). Both take a Parquet file path, not a DataFrame; summary counts describe Catalog records. |
+| `s1grits.analysis.reporting` | [`generate_coverage_report(output_dir, tile_id=None, direction=None)`](../src/s1grits/analysis/reporting.py) counts months from dynamic Catalog dates. Read the selected Zarr time coordinate for coverage within a store. |
 | `s1grits.analysis.io` | `get_zarr_info(zarr_path)`: returns `variables`, `coordinates`, `dims`, `time_steps`, `time_range`, `spatial_shape` and `attrs`. It does not return `size_mb` or `chunks`. |
 
 For example, inspect the selected Dataset directly:

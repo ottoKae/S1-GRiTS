@@ -12,7 +12,8 @@ the evidence that fixes and optional tools still work.
 | Other local tooling and pilot environments | `tooling/` | Entire directory ignored and excluded from distributions |
 | Disposable pytest output | `.test-tmp/<unique-run-id>/` | Ignored; pytest may clear this exact run directory |
 | Acceptance reports / real-data evidence | A separate retained project evidence location | Preserve; never classify as disposable merely by filename |
-| Manuscripts and paper analysis | Separate research checkout or local ignored directories | Not in software distributions |
+| Frozen R1 analysis | `manuscript_analysis_review1/` in the Git checkout | Separate reproduction snapshot, excluded from software distributions |
+| Manuscripts and working research data | Separate research checkout or local ignored directories | Excluded from software distributions |
 
 ```sh
 python -m pytest tests/test_onboarding.py -q --basetemp .test-tmp/onboarding-review -p no:cacheprovider

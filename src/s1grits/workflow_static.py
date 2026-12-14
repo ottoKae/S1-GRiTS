@@ -52,6 +52,8 @@ from s1grits.asf_output_writing import _mosaic_align, _build_grid_from_mgrs_tile
 from s1grits.stac_builder import ITEM_STAC_EXTENSION_URIS
 from s1grits.mgrs_burst_data import get_lut_by_mgrs_tile_ids
 from s1grits.canonical_catalog_schema import (
+    deduplicate_catalog,
+    merge_workflow_catalogs,
     normalize_catalog_record,
     validate_collection_mapping,
 )
@@ -65,6 +67,7 @@ from s1grits.resampling import (
     validate_target_resolution,
 )
 from s1grits.product_registry import load_product_registry
+from s1grits.scenes.support import _resolve_download_workers
 from s1grits.file_lock import acquire_lock, release_lock
 
 logger = get_logger(__name__)
@@ -436,9 +439,23 @@ def _init_zarr_static(
     """
     zarr_path.parent.mkdir(parents=True, exist_ok=True)
 
+    shape = (len(y_coords), len(x_coords))
+
+    def ensure_bands(group):
+        for name in band_names:
+            if name in group:
+                if group[name].shape != shape:
+                    raise ValueError(f"Static band shape mismatch for {name} in {zarr_path}")
+                continue
+            band = create_zarr_array(
+                group, name, shape=shape, chunks=(chunk_y, chunk_x), dtype='float32',
+                fill_value=np.nan, dimension_names=['y', 'x'],
+            )
+            band.attrs.update({'_ARRAY_DIMENSIONS': ['y', 'x'], 'static_write_complete': False})
+
     if zarr_path.exists():
         try:
-            g_check = zarr.open_group(str(zarr_path), mode='r', zarr_format=3)
+            g_check = zarr.open_group(str(zarr_path), mode='r+', zarr_format=3)
             z_h = g_check['y'].shape[0]
             z_w = g_check['x'].shape[0]
 
@@ -463,12 +480,9 @@ def _init_zarr_static(
                 raise ValueError(f"x-coordinate mismatch for {zarr_path}")
             elif not np.array_equal(np.asarray(g_check['y'][:]), np.asarray(y_coords)):
                 raise ValueError(f"y-coordinate mismatch for {zarr_path}")
-            elif any(name not in g_check for name in band_names):
-                raise ValueError(f"Static band set mismatch for {zarr_path}")
-            g = zarr.open_group(str(zarr_path), mode='r+', zarr_format=3)
-            logger.info("[Zarr] Opened existing static store, grid locked %dx%d",
-                        z_w, z_h)
-            return g
+            ensure_bands(g_check)
+            logger.info("[Zarr] Opened existing static store, grid locked %dx%d", z_w, z_h)
+            return g_check
         except (KeyError, ValueError) as e:
             raise RuntimeError(
                 f"Cannot resume: existing Zarr at {zarr_path} is incompatible. "
@@ -511,10 +525,7 @@ def _init_zarr_static(
     _a.attrs['_ARRAY_DIMENSIONS'] = ['x']
     _a = create_zarr_array(g, 'y', data=y_coords, overwrite=True, dimension_names=['y'])
     _a.attrs['_ARRAY_DIMENSIONS'] = ['y']
-    for var in band_names:
-        _a = create_zarr_array(g, var, shape=(_h, _w), chunks=(chunk_y, chunk_x), dtype='float32', fill_value=np.nan, overwrite=True, dimension_names=['y', 'x'])
-        _a.attrs['_ARRAY_DIMENSIONS'] = ['y', 'x']
-
+    ensure_bands(g)
     return g
 
 
@@ -773,7 +784,7 @@ def _process_one_static_group(
     name_prefix = (
         f"s1grits_static_{mgrs_tile_id}_{direction_label}_TK{track_token_safe}_N{n_bursts:02d}"
     )
-    reference_product_type: str | None = None
+    grid_info = {'grid_source': 'mgrs_tile'}
     if reference_grid is not None:
         reference_product_type = str(
             reference_grid.get('product_type')
@@ -783,245 +794,171 @@ def _process_one_static_group(
                 else 'scenes'
             )
         )
+        grid_info.update({
+            'grid_source': f'workflow_{reference_product_type}',
+            'reference_product_type': reference_product_type,
+            'reference_product_label': reference_grid['product_label'],
+            'reference_zarr_path': reference_grid['path'].relative_to(static_dir.parent).as_posix(),
+        })
+        if reference_grid.get('grid_id'):
+            grid_info['reference_grid_id'] = str(reference_grid['grid_id'])
+
+    # A dynamic reference can override the fallback resolution for just this track.
+    processing = dict(config.get('processing') or {})
+    resolution = validate_target_resolution(abs(float(master_transform.a)))
+    method = resolve_resampling_method(resolution, processing.get('resampling_method', 'auto'))
+    processing.update(target_resolution=resolution, resampling_method=method)
+    spec = load_product_registry(workflow_config=config).get('static')
+    variant = resolve_variant_values({**config, 'processing': processing}, spec.variant_fields)
+    instance = {
+        'processing_signature': make_processing_signature(variant),
+        'processing_variant_json': _json.dumps(variant),
+        'product_variant': make_product_variant('static', variant, layers),
+    }
 
     # Temporal range of the contributing bursts. Static layers are
     # time-invariant, but the bursts they derive from span an acquisition
     # window; surface it as the item's start/end_datetime (RFC3339, UTC).
     _start_iso, _end_iso = _burst_time_range(rows)
 
-    cog_dir = static_dir / 'cog'
-
-    # Skip-if-exists check
+    cogs = {layer: static_dir / 'cog' / f"{name_prefix}_{layer}.tif" for layer in layers}
     if not overwrite:
-        expected = {
-            layer: cog_dir / f"{name_prefix}_{layer}.tif"
-            for layer in layers
-        }
-        all_cogs_exist = all(p.exists() for p in expected.values())
+        for cog in cogs.values():
+            if cog.is_file():
+                with rasterio.open(cog) as src:
+                    if (src.shape != (height, width) or src.transform != master_transform
+                            or src.crs != target_crs):
+                        raise RuntimeError(f"Static COG grid mismatch for {cog}")
 
-        zarr_exists = True
-        if generate_zarr:
-            _zarr_check_path = static_dir / 'zarr' / f's1grits_static_{mgrs_tile_id}_{direction_label}_TK{track_token_safe}_N{n_bursts:02d}.zarr'
-            zarr_exists = _zarr_check_path.exists()
-
-        if all_cogs_exist and zarr_exists:
-            _existing_grid: dict[str, Any] = {}
-            if generate_zarr:
-                # Validate the existing store against the requested/reference
-                # grid before treating the group as resumable.
-                _eg = _init_zarr_static(
-                    _zarr_check_path, x_coords, y_coords, target_crs,
-                    master_transform, chunk_y, chunk_x, band_names=layers,
-                )
-                _existing_grid = {
-                    'grid_source': _eg.attrs.get('grid_source', 'mgrs_tile'),
-                    'reference_zarr_path': _eg.attrs.get('reference_zarr_path'),
-                    'reference_product_type': _eg.attrs.get('reference_product_type'),
-                    'reference_product_label': _eg.attrs.get('reference_product_label'),
-                    'grid_id': _eg.attrs.get('grid_id'),
-                    'transform': list(_eg.attrs.get('transform', list(master_transform)[:6]))[:6],
-                    'width': int(_eg.attrs.get('width', _eg['x'].shape[0])),
-                    'height': int(_eg.attrs.get('height', _eg['y'].shape[0])),
-                    'crs': str(_eg.attrs.get('crs', target_crs)),
-                }
-            logger.info(
-                "[Static] All outputs exist for group %s, skipping",
-                name_prefix,
-            )
-            return {
-                'status': 'skipped',
-                'name_prefix': name_prefix,
-                'n_bursts': n_bursts,
-                'track_token': track_token,
-                'layers_written': {layer: str(p) for layer, p in expected.items()},
-                'zarr_path': str(_zarr_check_path) if generate_zarr else None,
-                'start_datetime': _start_iso,
-                'end_datetime': _end_iso,
-                **_existing_grid,
-            }
-
-    _console.print(
-        f"  [dim]Group TK{track_token_safe}: {n_bursts} burst(s)[/dim]"
-    )
-
-    # Download each layer for this group's bursts
-    layer_arrs: dict[str, list] = {}
-    layer_profs: dict[str, list] = {}
-
-    for layer in layers:
-        url_col = _LAYER_URL_COL[layer]
-        if url_col not in rows.columns:
-            logger.warning(
-                "[Static] URL column %s missing for layer %s in group %s",
-                url_col, layer, name_prefix,
-            )
-            layer_arrs[layer] = [None] * n_bursts
-            layer_profs[layer] = [None] * n_bursts
-            continue
-
-        urls = rows[url_col].fillna('').tolist()
-        valid_count = sum(1 for u in urls if u)
-
-        if valid_count == 0:
-            logger.warning(
-                "[Static] No valid URLs for layer %s in group %s",
-                layer, name_prefix,
-            )
-            layer_arrs[layer] = [None] * n_bursts
-            layer_profs[layer] = [None] * n_bursts
-            continue
-
-        logger.info(
-            "[Static] Downloading layer %s for group %s: %d/%d URLs",
-            layer, name_prefix, valid_count, n_bursts,
-        )
-
-        arrs, profs, error_types = read_asf_rtc_image_data(
-            urls,
-            max_workers=max_workers,
-            retry_timeout_seconds=retry_timeout,
-        )
-
-        n_ok = sum(1 for a in arrs if a is not None)
-        n_404 = sum(1 for e in error_types if e == 'not_found')
-        n_err = sum(1 for e in error_types if e == 'network_error')
-        logger.info(
-            "[Static] Layer %-8s / group %s: %d/%d ok, %d not_found, %d network_error",
-            layer, name_prefix, n_ok, n_bursts, n_404, n_err,
-        )
-
-        if n_ok == 0:
-            _console.print(
-                f"[yellow]    Layer {layer}: 0/{n_bursts} ok "
-                f"({n_404} not_found, {n_err} network_error)[/yellow]"
-            )
-
-        layer_arrs[layer] = list(arrs)
-        layer_profs[layer] = list(profs)
-
-    # Mosaic and write one COG per layer
-    layers_written: dict[str, str | None] = {}
-
-    # --- Zarr: init before layer loop so each band is written immediately ---
-    zarr_path: Path | None = None
-    g_zarr: zarr.Group | None = None
-    if generate_zarr:
-        zarr_path = static_dir / 'zarr' / f's1grits_static_{mgrs_tile_id}_{direction_label}_TK{track_token_safe}_N{n_bursts:02d}.zarr'
+    # Do not publish a newly created store to catalog resync until every
+    # requested layer is written. Interrupted writes resume in the same store.
+    zarr_path = static_dir / 'zarr' / f'{name_prefix}.zarr' if generate_zarr else None
+    g_zarr = None
+    if zarr_path is not None:
+        working_path = zarr_path if zarr_path.exists() else zarr_path.with_suffix('.partial')
         g_zarr = _init_zarr_static(
-            zarr_path, x_coords, y_coords, target_crs, master_transform,
+            working_path, x_coords, y_coords, target_crs, master_transform,
             chunk_y, chunk_x, band_names=layers,
         )
-        # Write variant metadata to Zarr root attrs for resync self-sufficiency
-        _registry_z = load_product_registry(workflow_config=config)
-        _spec_z = _registry_z.get('static')
-        _variant_vals_z = resolve_variant_values(config, _spec_z.variant_fields)
-        _proc_sig_z = make_processing_signature(_variant_vals_z)
-        _prod_var_z = make_product_variant('static', _variant_vals_z, layers)
-        g_zarr.attrs['processing_signature'] = _proc_sig_z
-        g_zarr.attrs['product_variant'] = _prod_var_z
-        g_zarr.attrs['processing_variant_json'] = _json.dumps(_variant_vals_z)
-        g_zarr.attrs['target_resolution_m'] = validate_target_resolution(
-            abs(float(master_transform.a))
-        )
-        g_zarr.attrs['resampling_method'] = resolve_resampling_method(
-            abs(float(master_transform.a)),
-            (config.get('processing') or {}).get('resampling_method', 'auto'),
-        )
-        g_zarr.attrs['product_label'] = product_label
-        _ggid = f"{mgrs_tile_id}_{direction_label}_TK{track_token_safe}"
-        g_zarr.attrs['geometry_group_id'] = _ggid
-        if reference_grid is not None:
-            g_zarr.attrs['grid_source'] = f'workflow_{reference_product_type}'
-            g_zarr.attrs['reference_product_type'] = reference_product_type
-            g_zarr.attrs['reference_product_label'] = reference_grid['product_label']
-            g_zarr.attrs['reference_zarr_path'] = str(reference_grid['path'].relative_to(static_dir.parent)).replace('\\', '/')
-            if reference_grid.get('grid_id'):
-                g_zarr.attrs['reference_grid_id'] = str(reference_grid['grid_id'])
-                if str(g_zarr.attrs.get('grid_id')) != str(reference_grid['grid_id']):
-                    raise RuntimeError(
-                        "Static grid_id does not match its dynamic reference; "
-                        "refusing to write a misregistered product."
-                    )
-        else:
-            g_zarr.attrs['grid_source'] = 'mgrs_tile'
+        if 'reference_grid_id' in grid_info and (
+            str(g_zarr.attrs.get('grid_id')) != grid_info['reference_grid_id']
+        ):
+            from s1grits.canonical_catalog_schema import _canonical_grid_pair
 
-    for layer in layers:
-        out_path = str(cog_dir / f"{name_prefix}_{layer}.tif")
-
-        if os.path.exists(out_path) and not overwrite:
-            logger.info("[Static] Skipping %s (already exists)", layer)
-            layers_written[layer] = out_path
-            continue
-
-        arrs = layer_arrs.get(layer, [])
-        profs = layer_profs.get(layer, [])
-        indices = [i for i, a in enumerate(arrs) if a is not None]
-
-        if not indices:
-            logger.warning(
-                "[Static] No valid burst arrays for layer %s in group %s, skipping",
-                layer, name_prefix,
+            canonical = _canonical_grid_pair(
+                g_zarr.attrs.get('grid_id'), grid_info['reference_grid_id'],
+                mgrs_tile_id, target_crs, master_transform, width, height,
             )
-            layers_written[layer] = None
-            continue
+            if canonical is None:
+                raise RuntimeError("Static grid_id mismatch with its dynamic reference.")
+            grid_info['reference_grid_id'] = canonical
+        if not overwrite and g_zarr.attrs.get('resampling_method', method) != method:
+            raise RuntimeError(f"Static resampling mismatch for {working_path}. Rebuild with overwrite.")
+        if working_path != zarr_path:
+            # A retry may restore a band directly from a previously written COG.
+            g_zarr.attrs['resampling_method'] = method
+        if not overwrite and reference_grid is None:
+            grid_info.update({
+                k: v for k, v in g_zarr.attrs.items()
+                if k == 'grid_source' or k.startswith('reference_')
+            })
 
-        _target_resolution = validate_target_resolution(abs(float(master_transform.a)))
-        _method = resolve_resampling_method(
-            _target_resolution,
-            (config.get('processing') or {}).get('resampling_method', 'auto'),
-            categorical=(layer == 'ls_map'),
+    def mosaic_layer(layer):
+        url_col = _LAYER_URL_COL[layer]
+        urls = [url for url in rows[url_col].dropna() if url] if url_col in rows else []
+        if not urls:
+            logger.warning("[Static] No valid URLs for %s in %s", layer, name_prefix)
+            return None
+
+        arrs, profs, errors = read_asf_rtc_image_data(
+            urls, max_workers=max_workers, retry_timeout_seconds=retry_timeout,
         )
-        mosaicked = _mosaic_align(
+        indices = [i for i, array in enumerate(arrs) if array is not None]
+        logger.info(
+            "[Static] Layer %s / group %s: %d/%d ok, %d not_found, %d network_error",
+            layer, name_prefix, len(indices), n_bursts,
+            sum(e == 'not_found' for e in errors), sum(e == 'network_error' for e in errors),
+        )
+        if not indices or 'network_error' in errors:
+            return None
+        layer_method = resolve_resampling_method(resolution, method, categorical=(layer == 'ls_map'))
+        return _mosaic_align(
             indices, arrs, profs, height, width, master_transform, target_crs,
-            resampling=rasterio_resampling(_method),
+            resampling=rasterio_resampling(layer_method),
         )
-        if mosaicked is None:
-            logger.warning(
-                "[Static] Mosaic returned None for layer %s in group %s",
-                layer, name_prefix,
-            )
-            layers_written[layer] = None
-            continue
 
-        _build_static_cog(mosaicked, master_transform, target_crs, out_path, cog_block)
-        logger.info("[Static] Written: %s", out_path)
-        layers_written[layer] = out_path
+    layers_written: dict[str, str | None] = {}
+    changed = wrote_band = False
+    for layer, cog in cogs.items():
+        band = g_zarr[layer] if g_zarr is not None else None
+        need_cog = overwrite or not cog.is_file()
+        need_band = band is not None and (
+            overwrite or not band.attrs.get('static_write_complete', True)
+        )
 
-        # Zarr: write band immediately to keep peak memory low
-        if mosaicked is not None and g_zarr is not None:
-            g_zarr[layer][:] = mosaicked.astype(np.float32, copy=False)
+        if not need_cog:
+            # Older stores had no completion flag. An unpopulated array
+            # can mean either a skipped write or legitimate all-NoData.
+            check_legacy = (band is not None and 'static_write_complete' not in band.attrs
+                            and not band.nchunks_initialized)
+            if need_band or check_legacy:
+                with rasterio.open(cog) as src:
+                    mosaicked = src.read(1, masked=True).filled(np.nan)
+                if check_legacy:
+                    need_band = bool(np.isfinite(mosaicked).any())
+        elif band is not None and not need_band:
+            mosaicked = band[:]
+        else:
+            mosaicked = mosaic_layer(layer)
+            if mosaicked is None:
+                logger.warning("[Static] No mosaic for %s in %s", layer, name_prefix)
+                layers_written[layer] = None
+                continue
 
-    if g_zarr is not None and zarr_path is not None:
-        logger.info("[Static] Zarr written: %s (%d bands)", zarr_path, len(layers))
+        if need_band and band.attrs.get('static_write_complete') is not False:
+            band.attrs['static_write_complete'] = False
+        if need_cog:
+            _build_static_cog(mosaicked, master_transform, target_crs, str(cog), cog_block)
+        if need_band:
+            band[:] = mosaicked
+            band.attrs['static_write_complete'] = True
+            wrote_band = True
+        changed |= need_cog or need_band
+        layers_written[layer] = str(cog)
 
-    written_count = sum(1 for v in layers_written.values() if v is not None)
-    status = 'success' if written_count > 0 else 'failed'
+    complete = bool(layers_written) and all(layers_written.values())
+    if complete and g_zarr is not None and (wrote_band or working_path != zarr_path):
+        g_zarr.attrs.update({
+            **instance,
+            **grid_info,
+            'target_resolution_m': resolution,
+            'resampling_method': method,
+            'product_label': product_label,
+            'geometry_group_id': f"{mgrs_tile_id}_{direction_label}_TK{track_token_safe}",
+        })
+        if working_path != zarr_path:
+            working_path.rename(zarr_path)
+            changed = True
 
-    if written_count > 0:
+    status = 'success' if changed else 'skipped'
+    if not complete:
+        status = 'failed'
+    if changed:
         _console.print(
-            f"[green]    {written_count}/{len(layers)} layer(s) written "
-            f"-> {name_prefix}[/green]"
+            f"    {sum(bool(path) for path in layers_written.values())}/{len(layers)} "
+            f"layer(s) ready -> {name_prefix}"
         )
-
     return {
         'status': status,
         'name_prefix': name_prefix,
         'n_bursts': n_bursts,
         'track_token': track_token,
         'layers_written': layers_written,
-        'zarr_path': str(zarr_path) if zarr_path else None,
+        'instance': instance,
+        'zarr_path': str(zarr_path) if zarr_path and complete else None,
         'start_datetime': _start_iso,
         'end_datetime': _end_iso,
-        'grid_source': (
-            f"workflow_{reference_product_type}"
-            if reference_grid is not None else 'mgrs_tile'
-        ),
-        'reference_zarr_path': (
-            str(reference_grid['path'].relative_to(static_dir.parent)).replace('\\', '/')
-            if reference_grid is not None else None
-        ),
-        'reference_product_label': reference_grid.get('product_label') if reference_grid else None,
-        'reference_product_type': reference_product_type,
+        **grid_info,
         'grid_id': g_zarr.attrs.get('grid_id') if g_zarr is not None else None,
         'transform': list(master_transform)[:6],
         'width': int(width),
@@ -1041,7 +978,7 @@ def _write_static_stac_item(
     track_token_safe: str,
     n_bursts: int,
     zarr_path: Path,
-    target_res: float,
+    grid_id: str,
     band_names: list[str],
     product_label: str,
     master_transform: list[float],
@@ -1104,7 +1041,7 @@ def _write_static_stac_item(
             "s1grits:track": int(track_token_safe.replace('-', '_')) if track_token_safe.replace('-', '_').isdigit() else None,
             "s1grits:n_bursts": n_bursts,
             "s1grits:geometry_group_id": f"{mgrs_tile_id}_{direction_label}_TK{track_token_safe}",
-            "s1grits:grid_id": f"{mgrs_tile_id}_native_{int(target_res)}m",
+            "s1grits:grid_id": grid_id,
             "s1grits:time_varying": False,
             "s1grits:array_dims": ["y", "x"],
             "s1grits:bands": band_names,
@@ -1328,11 +1265,6 @@ def process_static_for_tile(
                 'target_resolution', static_config.get('target_resolution', 30.0)
             )
         )
-        processing_config['target_resolution'] = target_res
-        processing_config['resampling_method'] = resolve_resampling_method(
-            target_res, processing_config.get('resampling_method', 'auto')
-        )
-        config['processing'] = processing_config
         cog_block = processing_config.get(
             'cog_block_size', static_config.get('cog_block_size', 256)
         )
@@ -1359,7 +1291,9 @@ def process_static_for_tile(
         static_dir.mkdir(parents=True, exist_ok=True)
 
         # Download config
-        max_workers = config.get('memory', {}).get('max_download_workers', 4)
+        max_workers = _resolve_download_workers(
+            config.get('memory', {}).get('max_download_workers', 4), tile_workers=1,
+        )
         retry_timeout = config.get('memory', {}).get('scene_retry_timeout_seconds', 600.0)
 
         # Compute product_label before group loop (needed for Zarr metadata)
@@ -1437,7 +1371,7 @@ def process_static_for_tile(
                 track_token_safe=tk_safe,
                 n_bursts=n_b,
                 zarr_path=zarr_p,
-                target_res=target_res,
+                grid_id=g['grid_id'],
                 band_names=layers,
                 product_label=product_label,
                 master_transform=g_transform,
@@ -1450,14 +1384,6 @@ def process_static_for_tile(
             )
 
             # Catalog record (normalized to canonical schema)
-            # Compute product instance metadata
-            _registry = load_product_registry(workflow_config=config)
-            _spec = _registry.get('static')
-            _variant_vals = resolve_variant_values(config, _spec.variant_fields)
-            _actual_bands = layers  # static bands are the layers we wrote
-            _proc_sig = make_processing_signature(_variant_vals)
-            _prod_var = make_product_variant('static', _variant_vals, _actual_bands)
-
             _rec = normalize_catalog_record({
                 'item_id': f"{mgrs_tile_id}_{direction_label}_TK{tk_safe}_N{n_b:02d}_static",
                 'collection_id': 's1grits-static',
@@ -1488,11 +1414,9 @@ def process_static_for_tile(
                 'zarr_path': str(zarr_p.relative_to(tile_dir)).replace('\\', '/'),
                 'cog_path': str(Path(cog_rel).relative_to(tile_dir)).replace('\\', '/') if cog_rel else None,
                 'preview_path': None,
-                'bands': _json.dumps(_actual_bands),
+                'bands': _json.dumps(layers),
                 'processing_level': 'raw_aligned_static',
-                'product_variant': _prod_var,
-                'processing_signature': _proc_sig,
-                'processing_variant_json': _json.dumps(_variant_vals),
+                **g['instance'],
                 'item_path': f"items/{product_label}/{mgrs_tile_id}_{direction_label}_TK{tk_safe}_N{n_b:02d}_static.json",
             })
             catalog_records.append(_rec)
@@ -1502,26 +1426,17 @@ def process_static_for_tile(
         if catalog_records:
             df_new = pd.DataFrame(catalog_records)
             if tile_catalog_path.exists():
-                try:
-                    df_existing = pd.read_parquet(tile_catalog_path)
-                    df_merged = pd.concat([df_existing, df_new], ignore_index=True)
-                    dedup_keys = [k for k in ['item_id', 'product_type', 'tile_id', 'flight_direction',
-                                              'geometry_group_id']
-                                  if k in df_merged.columns]
-                    if dedup_keys:
-                        df_merged = df_merged.drop_duplicates(subset=dedup_keys, keep='last')
-                    df_catalog = df_merged.sort_values(['product_type', 'tile_id']).reset_index(drop=True)
-                except Exception:
-                    df_catalog = df_new
-            else:
-                df_catalog = df_new
-            from s1grits.atomic_write import atomic_write_parquet as _awp; _awp(df_catalog, tile_catalog_path)
+                df_new = pd.concat([pd.read_parquet(tile_catalog_path), df_new], ignore_index=True)
+            df_catalog = deduplicate_catalog(df_new).sort_values(['product_type', 'tile_id']).reset_index(drop=True)
+            from s1grits.atomic_write import atomic_write_parquet
+            atomic_write_parquet(df_catalog, tile_catalog_path)
             logger.info("[Static] Tile catalog: %s (%d rows)", tile_catalog_path, len(df_catalog))
 
         n_ok = sum(1 for g in groups_written if g['status'] in ('success', 'skipped'))
-        status = 'success' if n_ok > 0 else 'failed'
-        error = None if n_ok > 0 else 'All groups failed to mosaic'
-
+        status = 'success' if n_ok == len(groups_written) else 'failed'
+        error = None if status == 'success' else (
+            f"{len(groups_written) - n_ok}/{len(groups_written)} static groups incomplete"
+        )
         return {
             'status': status,
             'error': error,
@@ -1614,6 +1529,17 @@ def run_static_layer_workflow(
             )
             results[mgrs_tile_id] = result
 
+        _global_catalog_path = output_root / 'catalog.parquet'
+        try:
+            df_global = merge_workflow_catalogs(_global_catalog_path, results)
+        except Exception as exc:
+            message = f"Static catalog merge failed: {exc}"
+            logger.error("[Static] %s", message)
+            for result in results.values():
+                if result['status'] in ('success', 'skipped'):
+                    result.update(status='failed', error=message)
+            return results
+
         # Summary
         n_tiles_ok = sum(
             1 for r in results.values() if r['status'] in ('success', 'skipped')
@@ -1635,32 +1561,7 @@ def run_static_layer_workflow(
         console.print(f"[bold]Output:[/bold] {output_root}")
 
         # ---- Merge global catalog and write STAC collection ----
-        all_catalogs = []
-        # Read existing global catalog (from other workflows) for merge safety
-        _global_catalog_path = output_root / 'catalog.parquet'
-        if _global_catalog_path.exists():
-            try:
-                all_catalogs.append(pd.read_parquet(_global_catalog_path))
-                logger.info("[Static] Loaded existing global catalog: %d rows", len(all_catalogs[-1]))
-            except Exception as _e:
-                logger.warning("[Static] Could not read existing global catalog: %s", _e)
-
-        for tile_id, r in results.items():
-            cp = r.get('catalog_path')
-            if cp and os.path.exists(cp):
-                try:
-                    all_catalogs.append(pd.read_parquet(cp))
-                except Exception as e:
-                    logger.warning("[Static] Could not read tile catalog %s: %s", cp, e)
-
-        if all_catalogs:
-            df_global = pd.concat(all_catalogs, ignore_index=True)
-            dedup_keys = [k for k in ['item_id', 'product_type', 'tile_id', 'flight_direction',
-                                      'geometry_group_id']
-                          if k in df_global.columns]
-            if dedup_keys:
-                df_global = df_global.drop_duplicates(subset=dedup_keys, keep='last')
-
+        if not df_global.empty:
             # Validate collection_id mapping before writing
             validate_collection_mapping(df_global, raise_on_error=True)
 

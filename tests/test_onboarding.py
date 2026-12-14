@@ -41,6 +41,10 @@ def test_tutorial(tmp_path, method, expected_db):
         assert ds.VV_dB.isel(time=0, y=2, x=2).values.item() == 0
     inspected = invoke('-m', 's1grits', 'catalog', 'inspect', '--output-dir', parent)
     assert inspected.returncode == 0, inspected.stdout + inspected.stderr
+    assert 'Catalog record dates only' in inspected.stdout
+    tile = invoke('-m', 's1grits', 'tile', 'inspect', '--output-dir', parent, '--tile', '17MPU')
+    assert tile.returncode == 0, tile.stdout + tile.stderr
+    assert 'Present months:  1' in tile.stdout and 'Asset time coverage is unknown' in tile.stdout
     command = ['-m', 's1grits', 'derive_cube', '--catalog-root', parent,
                '--item-id', 'demo-scenes', '--output', output, '--start', '2026-01-01',
                '--end', '2026-03-31T23:59:59Z', '--features', 'ratio', 'rvi',

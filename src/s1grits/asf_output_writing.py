@@ -65,7 +65,7 @@ from s1grits.asf_array_processing import (
 from s1grits.mgrs_burst_data import get_mgrs_data_path
 from s1grits.atomic_write import atomic_path
 from s1grits.stac_builder import write_stac_item, write_stac_collection
-from s1grits.canonical_catalog_schema import normalize_catalog_record, rebase_catalog_paths
+from s1grits.canonical_catalog_schema import deduplicate_catalog, normalize_catalog_record, rebase_catalog_paths
 from s1grits.zarr_encoding import create_zarr_array, record_zarr_compression
 
 # Optional dependency: sar_texture is not part of the core package.
@@ -3033,36 +3033,11 @@ def merge_acq_group_zarrs(
 # Part 6: Global Catalog Management
 # =============================================================================
 
-def _coerce_catalog_datetimes(df):
-    """Normalise temporal columns to a uniform tz-naive ``datetime64[ns]``.
-
-    Different workflows (and older builds) may persist ``datetime`` as
-    tz-aware, tz-naive, or string values.  When such a catalog is read back
-    and concatenated with freshly built (tz-naive) records, the merged column
-    becomes ``object`` dtype holding a mix of tz-aware and tz-naive
-    ``Timestamp`` objects.  Sorting that column then raises
-    ``TypeError: Cannot compare tz-naive and tz-aware timestamps``.
-
-    Coercing every temporal column to tz-naive UTC up front makes the catalog
-    internally consistent and safely sortable, regardless of how the existing
-    records were written.
-    """
-    for col in ("datetime", "start_datetime", "end_datetime"):
-        if col in df.columns:
-            coerced = pd.to_datetime(df[col], utc=True, errors="coerce")
-            try:
-                coerced = coerced.dt.tz_localize(None)
-            except (AttributeError, TypeError):
-                pass
-            df[col] = coerced
-    return df
-
-
 def _upsert_tile_catalog(catalog_path: str, new_records: list) -> int:
     """Incrementally update a per-tile catalog Parquet file.
 
     Reads the existing catalog (if any), appends *new_records*, deduplicates
-    on the composite key ``(mgrs_tile_id, flight_direction, month)``, sorts
+    by track, product instance and observation period, sorts
     by ``(mgrs_tile_id, datetime)``, writes back, and returns the total number
     of records in the updated catalog.
 
@@ -3083,33 +3058,12 @@ def _upsert_tile_catalog(catalog_path: str, new_records: list) -> int:
     new_df = pd.DataFrame(new_records)
 
     if os.path.isfile(catalog_path):
-        try:
-            existing_df = pd.read_parquet(catalog_path)
-            combined = pd.concat([existing_df, new_df], ignore_index=True)
-        except Exception as read_exc:
-            logging.warning(
-                "[Catalog] Could not read existing catalog at %s: %s — "
-                "overwriting with new records only.",
-                catalog_path, read_exc,
-            )
-            combined = new_df
+        existing_df = pd.read_parquet(catalog_path)
+        combined = pd.concat([existing_df, new_df], ignore_index=True)
     else:
         combined = new_df
 
-    # Normalise temporal columns so existing (possibly tz-aware) and new
-    # (tz-naive) records compare/dedup/sort consistently (no tz TypeError).
-    # Done before dedup so datetime is a stable, uniform key.
-    combined = _coerce_catalog_datetimes(combined)
-
-    # Deduplicate: keep the last occurrence (new record wins on conflict).
-    # ``datetime`` is part of the key so that per-acquisition scene records
-    # (which share a month but differ by acquisition time) are not collapsed
-    # when this monthly-workflow upsert rewrites the shared per-tile catalog.
-    # Aligned with the scenes workflow's per-tile dedup keys.
-    dedup_keys = ["tile_id", "flight_direction", "datetime", "product_type", "month"]
-    available_keys = [k for k in dedup_keys if k in combined.columns]
-    if available_keys:
-        combined = combined.drop_duplicates(subset=available_keys, keep="last")
+    combined = deduplicate_catalog(combined)
 
     # Sort for deterministic output
     sort_keys = [k for k in ["tile_id", "datetime"] if k in combined.columns]
@@ -3175,13 +3129,9 @@ def merge_tile_catalogs(output_root: str, output_catalog: str = None):
     for fpath in tile_catalog_files:
         if os.path.abspath(fpath) == _global_abs:
             continue
-        try:
-            df = pd.read_parquet(fpath)
-            tile_prefix = os.path.relpath(os.path.dirname(fpath), output_root)
-            df = rebase_catalog_paths(df, tile_prefix)
-            dfs.append(df)
-        except Exception as read_exc:
-            logging.warning("[GlobalCatalog] Could not read %s: %s — skipping.", fpath, read_exc)
+        df = pd.read_parquet(fpath)
+        tile_prefix = os.path.relpath(os.path.dirname(fpath), output_root)
+        dfs.append(rebase_catalog_paths(df, tile_prefix))
 
     if not dfs:
         raise RuntimeError("[GlobalCatalog] All per-tile catalog files failed to load.")
@@ -3189,18 +3139,8 @@ def merge_tile_catalogs(output_root: str, output_catalog: str = None):
     combined = pd.concat(dfs, ignore_index=True)
     logging.info("[GlobalCatalog] Combined %d raw records from %d files.", len(combined), len(dfs))
 
-    # Normalise temporal columns across per-tile catalogs (which may have been
-    # written with differing tz-awareness) before dedup/sort.
-    combined = _coerce_catalog_datetimes(combined)
-
-    # Deduplicate. ``datetime`` is part of the key so per-acquisition scene
-    # records sharing a month are preserved (aligned with the per-tile and
-    # scenes-workflow dedup keys).
-    dedup_keys = ["tile_id", "flight_direction", "datetime", "product_type", "month"]
-    available_keys = [k for k in dedup_keys if k in combined.columns]
-    if available_keys:
-        combined = combined.drop_duplicates(subset=available_keys, keep="last")
-        logging.info("[GlobalCatalog] After dedup: %d records.", len(combined))
+    combined = deduplicate_catalog(combined)
+    logging.info("[GlobalCatalog] After dedup: %d records.", len(combined))
 
     # Sort
     sort_keys = [k for k in ["tile_id", "datetime"] if k in combined.columns]

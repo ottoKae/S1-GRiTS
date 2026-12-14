@@ -1,4 +1,53 @@
-# V3 to V4 migration / V3 至 V4 使用迁移
+# Upgrading S1-GRiTS / S1-GRiTS 升级说明
+
+## 4.0.0 → 4.1.0
+
+Use the [4.1.0 source checkout](installation.md) until publication. Existing YAML
+files remain valid. The default interior NoData fraction limit changed from
+`0.005` to `0.10`. Set `processing.interior_hole_max_frac: 0.005` explicitly
+to reproduce the previous implicit screening. Installing the update leaves all stores and
+Catalogs in place. Check both tracks and their static layers before resuming a
+previously interrupted job. A previously missing record still needs verification.
+For legacy static arrays without a completion marker or a companion COG,
+an unwritten array can look like a valid all-nodata layer. The workflow keeps
+the existing array in this case. Check its production log before relying on it.
+
+- Scene queries include the entire last UTC day and omit gaps in the requested
+  month list. If a query exhausts its retries, rerun the same request after
+  service recovers. Empty plans left by failed tracked runs are queried again.
+- If a Catalog cannot be read, restore read access or a verified backup before
+  retrying. A static group with a recorded resampling mismatch requires a
+  deliberate rebuild. Check the target grid and existing data first.
+- Automation should check the process exit code and the per-tile summary. A batch
+  that exhausts its allowed retries fails the tile. A completed rerun with no new
+  data can still succeed.
+- Static batch validation returns a failure when no monthly records can be checked.
+  Run it on a Cube with paired monthly and static products.
+- Scene mosaics include the full UTC day on both date boundaries. Empty output
+  fails. Timestamp limits on analysis commands are unchanged.
+
+### 从 4.0.0 升级后有哪些变化
+
+4.1.0 发布前请从[对应源码](installation.md)安装。沿用已有 YAML、默认 FIRST 选源和原有产品目录。
+内部空洞比例的缺省上限由 `0.005` 调整为 `0.10`，可能改变通过质控的过境。
+复现原缺省筛选时，请显式设置 `processing.interior_hole_max_frac: 0.005`。
+命令按[八类任务](entry_points.md#tasks)整理，脚本路径不变。
+
+| 使用场景 | 4.1.0 的变化 |
+| --- | --- |
+| 元数据检索 | 仅查询指定月份，包含截止日期的整个 UTC 日。某个时段的查询重试耗尽时，受影响瓦片会在下载前失败。服务恢复后可按原配置重跑，失败遗留的空计划将重新查询。 |
+| 增量更新 | 瓦片目录与全局目录保留同方向不同轨道的记录。同一实例重复写入时更新原记录，区分不同产品和 Zarr 组。输入目录读取失败时停止相应合并，恢复权限或核实备份后再重试。 |
+| 下载与续跑 | 批次下载重试耗尽后，任务摘要记录失败，命令返回非零。未启用来源追踪时可续用先前成功批次。启用追踪时，失败批次不会标记为已完成。无新增数据仍可正常结束。 |
+| 静态图层 | 按各轨实际格网解析重采样方法。已记录的方法冲突时，先核实格网，再决定是否覆盖重建。部分 burst 网络失败的图层可重试。已有完整 COG 或 Zarr 时可补建另一种格式。批量校验无适用月产品时返回非零。 |
+| 并发与缓存 | 自动并发设置传递到逐景及静态处理。缓存清理仅匹配本工具的缓存文件名，删除失败不计入释放容量，可用 `cache prune --dry-run` 预览。 |
+| 查询与镶嵌 | 目录统计按动态记录日期计算。要确认单个产品内的全部月份，请查看 Zarr 时间轴。逐景镶嵌按 UTC 包含起止两天，遇到轨道或处理版本歧义会提示明确选择，无任何输出时返回非零。 |
+
+升级不会改写历史 Cube 或自动找回旧目录中遗漏的记录。恢复旧任务前，先核对各轨道的
+Catalog 记录和静态图层。分析命令的时间戳边界保持不变。
+旧静态数组如既无完成标记也无对应 COG，未写入和合法全缺测可能呈现相同结果。
+程序保留此类数组，使用前请核对原生产日志。
+
+## V3 to V4 migration / V3 至 V4 使用迁移
 
 This guide covers upgrading from V3 to V4.0.0. Check the interpreter, imported
 package and command help after installation. Installing a new version

@@ -98,6 +98,11 @@ class WorkflowTracking:
             if (self.state["dataset_id"], self.state["recipe_sha256"], self.state["requested_tiles"]) != (
                     self.dataset_id, self.recipe_hash, self.tiles):
                 raise ValueError("workflow run_id cannot be reused with changed configuration")
+            # Older runs recorded empty plans after failed queries. Requery those tiles.
+            for tile, plan in list(self.state["plans"].items()):
+                if not plan["operations"]:
+                    del self.state["plans"][tile]
+                    self.state["results"] = None
         else:
             self.state = {"schema_version": 1, "dataset_id": self.dataset_id,
                           "run_id": self.batch_id, "recipe_sha256": self.recipe_hash,

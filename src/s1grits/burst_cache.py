@@ -30,9 +30,15 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import re
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+# Only filenames produced by _key(), _paths() and put() belong to this cache.
+_KEY = r"[0-9a-f]{32}__.{0,40}"
+_DATA_FILE = re.compile(_KEY + r"\.bin")
+_PART_FILE = re.compile(_KEY + r"\.(?:bin|sha256)\.part\.[0-9]+")
 
 
 class BurstCache:
@@ -73,14 +79,13 @@ class BurstCache:
         windowed burst reads) instead of decoding the whole array. The checksum
         is verified once here; the returned path is a plain GeoTIFF on disk."""
         data_p, meta_p = self._paths(url)
-        if not (data_p.exists() and meta_p.exists()):
-            return None
         try:
             want = meta_p.read_text().strip()
-            raw = data_p.read_bytes()
+            with data_p.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
         except OSError:
             return None
-        if hashlib.sha256(raw).hexdigest() != want:
+        if digest != want:
             logger.warning("[BurstCache] checksum mismatch for %s; treating as miss", url)
             return None
         return data_p
@@ -137,6 +142,8 @@ def prune(cache_dir, max_gb: float, *, dry_run: bool = False) -> dict:
     now = _time.time()
     if root.is_dir():
         for data_p in root.glob("*.bin"):
+            if not _DATA_FILE.fullmatch(data_p.name):
+                continue
             try:
                 st = data_p.stat()
             except OSError:
@@ -146,6 +153,8 @@ def prune(cache_dir, max_gb: float, *, dry_run: bool = False) -> dict:
             meta_p = data_p.with_suffix(".sha256")
             entries.append((max(st.st_atime, st.st_mtime), st.st_size, data_p, meta_p))
         for part in root.glob("*.part.*"):
+            if not _PART_FILE.fullmatch(part.name):
+                continue
             try:
                 if now - part.stat().st_mtime > 3600:
                     if not dry_run:
@@ -167,20 +176,24 @@ def prune(cache_dir, max_gb: float, *, dry_run: bool = False) -> dict:
         if total <= budget:
             break
         if not dry_run:
-            for p in (data_p, meta_p):
-                try:
-                    p.unlink()
-                except OSError:
-                    continue
+            try:
+                data_p.unlink()
+            except OSError as exc:
+                logger.warning("Could not evict %s: %s", data_p, exc)
+                continue
+            try:
+                meta_p.unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("Could not remove checksum %s: %s", meta_p, exc)
         total -= size
         summary["evicted"] += 1
         summary["reclaimed_bytes"] += size
     summary["bytes"] = total
     summary["entries"] = len(entries) - summary["evicted"]
     logger.info(
-        "[BurstCache] prune%s: evicted %d entrie(s), reclaimed %.2f GB "
-        "(now %d entries, %.2f GB; %d stale .part removed)",
-        " (dry-run)" if dry_run else "",
+        "[BurstCache] %s: %d evictions, %.2f GB freed, "
+        "%d entries remaining (%.2f GB), %d stale parts",
+        "dry-run estimate" if dry_run else "prune",
         summary["evicted"], summary["reclaimed_bytes"] / 1e9,
         summary["entries"], summary["bytes"] / 1e9, stale_parts,
     )
@@ -193,6 +206,8 @@ def usage(cache_dir) -> tuple[int, int]:
     n = size = 0
     if root.is_dir():
         for data_p in root.glob("*.bin"):
+            if not _DATA_FILE.fullmatch(data_p.name):
+                continue
             try:
                 size += data_p.stat().st_size
                 n += 1

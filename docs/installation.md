@@ -5,8 +5,11 @@
 Install S1-GRiTS, create a configuration, and validate it before a first run.
 For an existing Cube, start with the [small local tutorial](getting_started_existing_cube_ZH.md).
 
-This guide covers V4.0.0. See [migration and compatibility](migration_v4.md)
-when upgrading an existing V3 environment.
+This checkout contains **4.1.0 (unreleased)**. To use it, start in this
+checkout with Python 3.12 and run `python -m pip install -e .` or
+`python -m pip install -e ".[web]"`. Check `python -m s1grits --version`.
+The published package and tag examples below still point to **4.0.0**.
+See [migration and compatibility](migration_v4.md) for upgrade notes.
 
 ### Prerequisites
 
@@ -40,7 +43,7 @@ Python API users. Use the `web` extra when `s1grits serve` is required.
 #### Option B: Install from source (developers)
 
 ```bash
-# Clone repository
+# For the published 4.0.0 release only. Skip these two lines for a 4.1.0 checkout.
 git clone --branch v4.0.0 --single-branch https://github.com/ottoKae/S1-GRiTS.git
 cd S1-GRiTS
 

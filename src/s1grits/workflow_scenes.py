@@ -32,7 +32,6 @@ CLI entry point: s1grits process_scenes --config config.yaml
 import os
 from pathlib import Path
 
-import pandas as pd
 
 try:  # Fast C nanmedian; NumPy's masked-array path is ~50x slower on blocks
     import bottleneck as _bn
@@ -55,6 +54,7 @@ from s1grits.asf_output_writing import (  # noqa: F401  (_zarr_delete_timestep +
     _zarr_delete_timestep,
 )
 from s1grits.canonical_catalog_schema import (
+    merge_workflow_catalogs,
     validate_collection_mapping,
 )
 from s1grits.file_lock import acquire_lock, release_lock
@@ -226,13 +226,23 @@ def _run_static_poststage(
         if _failure_policy == 'warn':
             logger.warning("Static post-stage incomplete: %s", _detail)
         else:
-            raise RuntimeError(f"Static post-stage failed: {_detail}")
+            for tile, error in _static_failures:
+                results[tile].update(status="failed", error=f"Static post-stage failed: {error}")
+            raise ScenesWorkflowError(f"Static post-stage failed: {_detail}", results)
     return results
 
 
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
+
+class ScenesWorkflowError(RuntimeError):
+    """Preserve the current tile results for the CLI failure summary."""
+
+    def __init__(self, message: str, results: dict[str, dict]):
+        super().__init__(message)
+        self.results = results
+
 
 def run_scenes_workflow(config_path: str | Path, overrides: dict | None = None) -> dict[str, dict]:
     """
@@ -349,7 +359,9 @@ def run_scenes_workflow(config_path: str | Path, overrides: dict | None = None) 
     # process pool from CPU cores and available RAM / the blockwise per-tile
     # working set, so a big-RAM box uses more workers and a small one fewer.
     _mw_raw = parallel_cfg.get('max_workers', 2)
-    max_workers = _resolve_max_workers(_mw_raw)
+    max_workers = _resolve_max_workers(_mw_raw) if parallel_enabled else 1
+    if parallel_enabled:
+        parallel_cfg['max_workers'] = max_workers
     if str(_mw_raw).lower() == 'auto':
         logger.info(
             "parallel.max_workers: auto -> %d tile workers "
@@ -363,18 +375,16 @@ def run_scenes_workflow(config_path: str | Path, overrides: dict | None = None) 
     _monthly_cfg_ref = config.get('processing', {}).get('monthly')
     if isinstance(_monthly_cfg_ref, dict) and 'blockwise_threads' in _monthly_cfg_ref:
         _bw_raw = _monthly_cfg_ref['blockwise_threads']
-        _bw_workers = max_workers if parallel_enabled else 1
         _monthly_cfg_ref['blockwise_threads'] = _resolve_blockwise_threads(
-            _bw_raw, _bw_workers
+            _bw_raw, max_workers
         )
         logger.info(
             "smonthly blockwise threads: %s -> %d per tile worker "
             "(tile workers=%d)",
-            _bw_raw, _monthly_cfg_ref['blockwise_threads'], _bw_workers,
+            _bw_raw, _monthly_cfg_ref['blockwise_threads'], max_workers,
         )
 
     results: dict[str, dict] = {}
-    all_catalogs: list[pd.DataFrame] = []
 
     # Disk space preflight under the configurable policy (warn | fail | off):
     # a full-year multi-tile run writes tens of GB, and running out mid-run
@@ -485,60 +495,24 @@ def run_scenes_workflow(config_path: str | Path, overrides: dict | None = None) 
                 )
                 results[mgrs_tile_id] = result
                 if tracker is not None and result.get('status') != 'success':
-                    raise RuntimeError(
-                        f"Tracked tile {mgrs_tile_id} failed: {result.get('error')}"
+                    raise ScenesWorkflowError(
+                        f"Tracked tile {mgrs_tile_id} failed: {result.get('error')}", results,
                     )
 
         if tracker is not None:
             return tracker.finish(results)
 
-        # Read existing global catalog (from other workflows) for merge safety
         _global_catalog_path = output_root / 'catalog.parquet'
-        if _global_catalog_path.exists():
-            try:
-                all_catalogs.append(pd.read_parquet(_global_catalog_path))
-                logger.info("Loaded existing global catalog: %d rows", len(all_catalogs[-1]))
-            except Exception as _e:
-                logger.warning("Could not read existing global catalog: %s", _e)
+        try:
+            df_global = merge_workflow_catalogs(_global_catalog_path, results)
+        except Exception as exc:
+            logger.error("Global catalog merge failed: %s", exc)
+            for result in results.values():
+                if result['status'] == 'success':
+                    result.update(status='failed', error=f"Global catalog merge failed: {exc}")
+            return results
 
-        # Collect tile catalogs for merge
-        for mgrs_tile_id, result in results.items():
-            if result['status'] == 'success' and result.get('catalog_path'):
-                try:
-                    all_catalogs.append(
-                        pd.read_parquet(result['catalog_path'])
-                    )
-                except Exception as e:
-                    logger.warning(
-                        "Could not read tile catalog for merge: %s", e
-                    )
-
-        # Merge global catalog (read-merge-dedup across all tiles)
-        if all_catalogs:
-            df_global = pd.concat(all_catalogs, ignore_index=True)
-            if 'datetime' in df_global.columns:
-                df_global['datetime'] = pd.to_datetime(
-                    df_global['datetime'], utc=True, errors='coerce'
-                ).dt.tz_localize(None)
-            # Dedup across tile catalogs (same keys as per-tile dedup)
-            _g_dedup_keys = [
-                k for k in ['tile_id', 'flight_direction',
-                            'datetime', 'product_type', 'month']
-                if k in df_global.columns
-            ]
-            if intra_pass_method != 'first_valid_pixel':
-                _g_dedup_keys += ['processing_signature', 'geometry_group_id']
-            if _g_dedup_keys:
-                _g_before = len(df_global)
-                df_global = df_global.drop_duplicates(
-                    subset=_g_dedup_keys, keep='last',
-                )
-                _g_dropped = _g_before - len(df_global)
-                if _g_dropped > 0:
-                    logger.info(
-                        "Global catalog dedup: %d → %d rows (%d dropped)",
-                        _g_before, len(df_global), _g_dropped,
-                    )
+        if not df_global.empty:
             # Validate collection_id mapping before writing
             validate_collection_mapping(df_global, raise_on_error=True)
 
@@ -556,14 +530,8 @@ def run_scenes_workflow(config_path: str | Path, overrides: dict | None = None) 
                 "Global catalog: %s (%d rows)",
                 _global_catalog_path, len(df_global),
             )
-        else:
-            logger.warning(
-                "No tile catalogs to merge - global catalog not written"
-            )
-            df_global = pd.DataFrame()
 
-        # Write one collection.json per product_type found in the data
-        if not df_global.empty:
+            # Write one collection.json per product_type found in the data
             from s1grits.stac_builder import write_stac_collection
             _col_ids = df_global["collection_id"].dropna().unique() if "collection_id" in df_global.columns else []
             for _cid in _col_ids:
@@ -582,10 +550,7 @@ def run_scenes_workflow(config_path: str | Path, overrides: dict | None = None) 
             1 for r in results.values() if r['status'] == 'success'
         )
         n_all = len(results)
-        total_scenes = sum(
-            r.get('written_scenes', 0) for r in results.values()
-            if r['status'] == 'success'
-        )
+        total_scenes = sum(r.get('written_scenes', 0) for r in results.values())
         logger.info(
             "Scenes workflow complete: %d/%d tiles succeeded, %d scenes written",
             n_ok, n_all, total_scenes,

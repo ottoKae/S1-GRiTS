@@ -35,20 +35,20 @@ DIRN = "ASCENDING"
 TRACK = 18
 
 
-def _write_smonthly(root: Path) -> Path:
-    transform = Affine(30.0, 0.0, 500000.0, 0.0, -30.0, 10000000.0)
+def _write_smonthly(root: Path, *, track=TRACK, resolution=30.0) -> Path:
+    transform = Affine(resolution, 0.0, 500000.0, 0.0, -resolution, 10000000.0)
     x = transform.c + (np.arange(8) + 0.5) * transform.a
     y = transform.f + (np.arange(6) + 0.5) * transform.e
     path = (
         root / TILE / f"smonthly_{DIRN}" / "zarr"
-        / f"s1grits_smonthly_{TILE}_{DIRN}_TK{TRACK}.zarr"
+        / f"s1grits_smonthly_{TILE}_{DIRN}_TK{track}.zarr"
     )
     group = _init_zarr_2band(
         path, x, y, "EPSG:32617", transform, 4, 4,
         processing_level="monthly_ARDC",
         band_names=["VV_dB", "VH_dB", "n_obs"],
     )
-    group.attrs["geometry_group_id"] = f"{TILE}_{DIRN}_TK{TRACK}"
+    group.attrs["geometry_group_id"] = f"{TILE}_{DIRN}_TK{track}"
     _append_zarr_timestep(
         group,
         np.datetime64("2026-01-15", "ns"),
@@ -153,6 +153,8 @@ def test_catalog_pairs_sibling_products_by_geometry_group(cube):
     assert monthly["geometry_group_id"] == expected
     assert auxiliary["geometry_group_id"] == expected
     assert monthly["grid_id"] == auxiliary["grid_id"]
+    for path in (dynamic, static):
+        assert zarr.open_group(str(path), mode="r").attrs["grid_id"] == monthly["grid_id"]
 
 
 def test_resolver_keeps_static_two_dimensional(cube):

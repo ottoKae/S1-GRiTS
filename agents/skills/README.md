@@ -1,6 +1,6 @@
 # S1-GRiTS Agent skills / Agent 使用入口
 
-These files accompany S1-GRiTS **4.0.0**. They are available in this
+These files accompany S1-GRiTS **4.1.0**. They are available in this
 checkout and the source distribution, separately from the Python wheel.
 
 | Task / 任务 | Entry / 入口 |

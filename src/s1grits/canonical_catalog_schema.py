@@ -25,6 +25,7 @@ Usage:
 
 import hashlib as _hashlib
 import json as _json
+import posixpath
 from datetime import datetime as _datetime, timezone as _timezone
 from pathlib import Path
 from typing import Any
@@ -232,6 +233,74 @@ CATALOG_PATH_COLUMNS: tuple[str, ...] = (
 )
 
 
+def deduplicate_catalog(df: pd.DataFrame) -> pd.DataFrame:
+    """Normalize times to UTC and keep the latest row per track, asset and period."""
+    if df.empty:
+        return df
+    for field in ("datetime", "start_datetime", "end_datetime"):
+        if field in df:
+            df[field] = pd.to_datetime(df[field], format="mixed", utc=True, errors="coerce").dt.tz_localize(None)
+    keys = df.reindex(columns=[
+        "tile_id", "flight_direction", "product_type", "geometry_group_id",
+        "datetime", "month", "zarr_group",
+    ]).copy()
+    if "mgrs_tile_id" in df:
+        keys["tile_id"] = keys["tile_id"].fillna(df["mgrs_tile_id"])
+    # Legacy static IDs append the number of bursts, not a different track.
+    geometry = keys["geometry_group_id"].astype("string").str.replace(
+        r"^.*_TK(\d+)(?:_N\d+)?$", r"\1", regex=True,
+    )
+    if "track" in df:
+        geometry = geometry.fillna(df["track"].astype("string").str.replace(r"\.0$", "", regex=True))
+    keys["geometry_group_id"] = geometry
+    keys["zarr_group"] = keys["zarr_group"].astype("string").fillna("").str.strip("/")
+
+    # A monthly composite can get a new representative date on replacement.
+    monthly = keys["product_type"].isin(["smonthly", "monthly"]) & keys["month"].notna()
+    static = keys["product_type"].eq("static")
+    keys.loc[monthly | static, "datetime"] = pd.NaT
+    keys.loc[static | keys["datetime"].notna(), "month"] = None
+
+    # One store/group has one active variant. Its path survives a replacement
+    # even when older rows lack a processing signature or use a tile prefix.
+    asset = pd.Series(index=df.index, dtype="string")
+    if "zarr_path" in df:
+        asset = df["zarr_path"].astype("string").str.replace("\\", "/", regex=False)
+        asset = pd.Series(
+            [path.removeprefix(f"{tile}/") if isinstance(path, str) else path
+             for path, tile in zip(asset, keys["tile_id"])],
+            index=df.index, dtype="string",
+        )
+    for field in ("view_path", "processing_signature", "product_label", "item_id"):
+        if field in df:
+            asset = asset.fillna(df[field])
+    keys["asset"] = asset
+    if "registration_path" in df and "item_id" in df:
+        keys["registration"] = df["item_id"].where(df["registration_path"].notna())
+    return df.loc[~keys.duplicated(keep="last")]
+
+
+def read_tile_catalog_for_merge(path: str | Path) -> pd.DataFrame:
+    """Preserve legacy tile-relative production paths in incremental catalogs."""
+    frame = pd.read_parquet(path)
+    if "registration_path" in frame:
+        # resync writes external registrations relative to each catalog's parent.
+        registered = frame["registration_path"].notna()
+        if registered.any():
+            frame.loc[registered] = rebase_catalog_paths(frame.loc[registered].copy(), Path(path).parent.name)
+    return frame
+
+
+def merge_workflow_catalogs(global_path: Path, results: dict[str, dict]) -> pd.DataFrame:
+    """Require every input catalog, including batches published before a tile failed."""
+    paths = [row["catalog_path"] for row in results.values() if row.get("catalog_path")]
+    if not paths:
+        return pd.DataFrame()
+    frames = [pd.read_parquet(global_path)] if global_path.exists() else []
+    frames.extend(read_tile_catalog_for_merge(path) for path in paths)
+    return deduplicate_catalog(pd.concat(frames, ignore_index=True))
+
+
 def rebase_catalog_paths(df: "pd.DataFrame", tile_prefix: str) -> "pd.DataFrame":
     """Rebase a per-tile catalog's asset/item paths to be output-root-relative.
 
@@ -261,9 +330,9 @@ def rebase_catalog_paths(df: "pd.DataFrame", tile_prefix: str) -> "pd.DataFrame"
         if not isinstance(v, str) or not v:
             return v
         p = v.replace("\\", "/")
-        if p == tile_prefix or p.startswith(_lead):
+        if p == tile_prefix or p.startswith(_lead) or Path(p).is_absolute():
             return p
-        return _lead + p.lstrip("/")
+        return posixpath.normpath(_lead + p)
 
     for col in CATALOG_PATH_COLUMNS:
         if col in df.columns:
@@ -346,12 +415,31 @@ def make_grid_id(
         crs: Any pyproj-recognised CRS string
         transform: Affine geotransform [a, b, c, d, e, f]
         width, height: Grid dimensions in pixels
-        resolution: Optional explicit resolution(s). If None, derived from transform[0].
+        resolution: Defaults to both pixel sizes from the affine transform.
         version: Hash algorithm version (bump if rules change)
 
     Returns:
         12-character hex string (48 bits)
     """
+    # Affine iterates over all nine matrix entries; only six define the grid.
+    transform = transform[:6]
+    if resolution is None:
+        resolution = [abs(float(transform[0])), abs(float(transform[4]))]
+    return _grid_hash(tile_id, crs, transform, width, height, resolution, version)
+
+
+def _canonical_grid_pair(first, second, tile_id, crs, transform, width, height) -> str | None:
+    """Recognize only the legacy and current IDs of the same declared grid."""
+    if any(v is None for v in (tile_id, crs, transform, width, height)):
+        return None
+    grid = (tile_id, crs, transform[:6], width, height)
+    canonical = make_grid_id(*grid)
+    legacy = _grid_hash(*grid, resolution=None, version=1)
+    return canonical if {first, second} == {canonical, legacy} else None
+
+
+def _grid_hash(tile_id, crs, transform, width, height, resolution, version):
+    """A missing resolution reproduces pre-fix Zarr IDs for compatibility checks."""
     from pyproj import CRS as _CRS
 
     _crs_obj = _CRS.from_user_input(crs)

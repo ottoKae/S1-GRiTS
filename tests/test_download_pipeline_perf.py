@@ -164,6 +164,34 @@ def test_iter_prefetched_close_cancels_pending_work():
     assert max(fetched) <= 2
 
 
+@pytest.mark.parametrize("prefetch", [False, True])
+def test_monthly_releases_aligned_vv_before_next_batch(tmp_path, monkeypatch, prefetch):
+    import weakref
+
+    from s1grits.scenes import pipeline
+    from test_provenance_workflow import Case, TILE
+
+    case = Case(tmp_path, monkeypatch)
+    case.config["metadata"]["provenance"]["enabled"] = False
+    case.config["output"]["base_dir"] = str(tmp_path / "fresh")
+    case.config["processing"]["target_resolution"] = 10
+    case.config["memory"].update(clear_cache_per_batch=True, download_prefetch=prefetch)
+    # Keep the 10 m grid at the tiny fixture footprint.
+    monkeypatch.setattr(pipeline, "_expand_grid_to_tile_bounds", lambda *args: args[:5])
+    prealign = pipeline._prealign_scenes_to_master_grid
+    previous, retained = [], []
+
+    def observe(*args, **kwargs):
+        retained.append(sum(ref() is not None for ref in previous))
+        arrays, profiles = prealign(*args, **kwargs)
+        previous[:] = [weakref.ref(a) for a in arrays]
+        return arrays, profiles
+
+    monkeypatch.setattr(pipeline, "_prealign_scenes_to_master_grid", observe)
+    assert case.run()[TILE]["written_months"] == ["2025-01", "2025-02"]
+    assert retained == [0, 0]
+
+
 # ---------------------------------------------------------------------------
 # C: demand-aware auto batch strategy
 # ---------------------------------------------------------------------------

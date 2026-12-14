@@ -370,6 +370,9 @@ def cmd_catalog_resync(args):
         sys.exit(1)
 
 
+_CATALOG_DATE_NOTE = "Catalog record dates only. Asset time coverage is unknown without reading the time axis."
+
+
 def cmd_catalog_inspect(args):
     """Show global coverage summary across all tiles and directions"""
     from s1grits.analysis.reporting import generate_coverage_report
@@ -389,9 +392,13 @@ def cmd_catalog_inspect(args):
     overall = result['overall']
     console.print(f"Total records:  {overall['total_records']}")
     console.print(f"MGRS tiles:     {overall['tile_count']}")
-    console.print(f"Date range:     {overall['date_range'][0]} to {overall['date_range'][1]}")
-    console.print(f"Total months:   {overall['total_months']}")
-    if 'directions' in overall:
+    console.print(_CATALOG_DATE_NOTE)
+    if overall['total_months']:
+        console.print(f"Date range:     {overall['date_range'][0]} to {overall['date_range'][1]}")
+        console.print(f"Total months:   {overall['total_months']}")
+    else:
+        console.print("Temporal coverage: N/A")
+    if overall.get('directions'):
         console.print(f"Directions:     {', '.join(str(d) for d in overall['directions'])}")
 
     # Coverage table
@@ -406,8 +413,11 @@ def cmd_catalog_inspect(args):
 
     for tile in result['tiles']:
         completeness = tile['completeness']
-        color = "green" if completeness == 100.0 else ("yellow" if completeness >= 80.0 else "red")
         direction = str(tile.get('direction') or '-')
+        if completeness is None:
+            table.add_row(tile['tile_id'], direction, '0', '-', '-', 'N/A', '-')
+            continue
+        color = "green" if completeness == 100.0 else ("yellow" if completeness >= 80.0 else "red")
         table.add_row(
             tile['tile_id'],
             direction,
@@ -421,98 +431,38 @@ def cmd_catalog_inspect(args):
     console.print(table)
 
     gaps = result['gaps']
-    if gaps['tiles_with_gaps'] > 0:
-        console.print(
-            f"\n[yellow]WARN   {gaps['tiles_with_gaps']}/{gaps['total_tiles']} "
-            f"tile-direction(s) have temporal gaps[/yellow]"
-        )
-    else:
-        console.print(
-            f"\n[green]INFO   All {gaps['total_tiles']} tile-direction(s) are complete[/green]"
-        )
-
+    if gaps['tiles_with_gaps']:
+        console.print(f"[yellow]{gaps['tiles_with_gaps']} tile-direction(s) have catalog gaps[/yellow]")
     sys.exit(0)
 
 
 def cmd_tile_inspect(args):
-    """Show detailed temporal completeness for a single MGRS tile"""
-    import pandas as pd
-    from s1grits.analysis.reporting import analyze_temporal_gaps
+    """Show coverage of dated catalog records for a single tile."""
+    from s1grits.analysis.reporting import generate_coverage_report
 
-    output_dir = Path(args.output_dir)
-    tile_id = args.tile
-    filter_direction = args.direction.upper() if getattr(args, 'direction', None) else None
-
-    catalog_path = output_dir / 'catalog.parquet'
-    if not catalog_path.exists():
-        console.print(f"[red]ERROR  Catalog not found: {catalog_path}[/red]")
-        console.print(f"[dim]       Run: s1grits catalog resync --output-dir {output_dir}[/dim]")
+    direction = args.direction.upper() if args.direction else None
+    report = generate_coverage_report(args.output_dir, tile_id=args.tile, direction=direction)
+    if not report['success']:
+        console.print(f"[red]ERROR  {report['message']}[/red]")
         sys.exit(1)
 
-    catalog = pd.read_parquet(catalog_path)
-    tile_data = catalog[catalog['mgrs_tile_id'] == tile_id]
-
-    if len(tile_data) == 0:
-        console.print(f"[red]ERROR  No data found for tile {tile_id}[/red]")
-        # Show available tiles as hint
-        available = sorted(catalog['mgrs_tile_id'].unique().tolist())
-        console.print(f"[dim]       Available tiles: {', '.join(available)}[/dim]")
-        sys.exit(1)
-
-    # Filter by direction if --direction was specified
-    direction_col = 'flight_direction' if 'flight_direction' in tile_data.columns else None
-    if filter_direction and direction_col:
-        tile_data = tile_data[tile_data[direction_col] == filter_direction]
-        if len(tile_data) == 0:
-            available_dirs = sorted(catalog[catalog['mgrs_tile_id'] == tile_id][direction_col].dropna().unique().tolist())
-            console.print(f"[red]ERROR  No data found for tile {tile_id} direction {filter_direction}[/red]")
-            console.print(f"[dim]       Available directions for this tile: {', '.join(available_dirs)}[/dim]")
-            sys.exit(1)
-
-    title = f"Tile: {tile_id}" + (f"  |  {filter_direction}" if filter_direction else "")
-
-    directions = sorted(tile_data[direction_col].dropna().unique()) if direction_col else [None]
-
-    # Collect all output lines first, then print once to avoid Rich re-render artifacts
-    lines = []
-    sep = "─" * 60
-    lines.append(f"\n{sep} {title} {sep}")
-
-    for direction in directions:
-        if direction is not None:
-            lines.append(f"\n{direction}")
-
-        gaps = analyze_temporal_gaps(tile_data, tile_id=tile_id, direction=direction)
-
-        completeness = gaps['completeness']
-
-        lines.append(f"  Present months:  {gaps['present_months']}")
-        lines.append(f"  Expected months: {gaps['total_months']}")
-        lines.append(f"  Date range:      {gaps['date_range'][0]} ~ {gaps['date_range'][1]}")
-        lines.append(f"  Completeness:    {completeness:.1f}%")
-
-        if gaps['missing_list']:
-            lines.append(f"\n  Missing months ({len(gaps['missing_list'])}):")
-            for month_str in gaps['missing_list']:
-                if direction:
-                    cog_path = (
-                        output_dir / f"{tile_id}_{direction}" / "cog"
-                        / f"{tile_id}_S1_Monthly_{direction}_{month_str}.tif"
-                    )
-                    if cog_path.exists():
-                        lines.append(
-                            f"    - {month_str}"
-                            f"  (COG exists but missing from catalog -- run resync)"
-                        )
-                    else:
-                        lines.append(f"    - {month_str}  (no source data)")
-                else:
-                    lines.append(f"    - {month_str}")
-        else:
-            lines.append("\n  No missing months -- complete time series")
-
-    lines.append(sep)
-    print("\n".join(lines))
+    print(f"Tile: {args.tile}")
+    print(_CATALOG_DATE_NOTE)
+    for row in report['tiles']:
+        if 'direction' in row:
+            print(f"\n{row['direction']}")
+        print(f"  Records:         {row['records']}")
+        if not row['months']:
+            print("  Temporal coverage: N/A")
+            continue
+        print(f"  Present months:  {row['months']}")
+        print(f"  Expected months: {row['expected_months']}")
+        print(f"  Date range:      {row['start_date']} ~ {row['end_date']}")
+        print(f"  Completeness:    {row['completeness']:.1f}%")
+        if row['missing_list']:
+            print(f"\n  Missing months ({row['missing_months']}):")
+            for month in row['missing_list']:
+                print(f"    - {month}")
     sys.exit(0)
 
 
@@ -718,7 +668,7 @@ def cmd_doctor(args):
 
 def cmd_cache_prune(args):
     """LRU-prune the burst cache to a size cap; also removes stale .part files."""
-    from s1grits.burst_cache import prune, usage
+    from s1grits.burst_cache import prune
 
     cache_dir = args.cache_dir
     if not cache_dir and args.config:
@@ -731,20 +681,20 @@ def cmd_cache_prune(args):
               file=sys.stderr)
         sys.exit(2)
 
-    n, size = usage(cache_dir)
-    print(f"Burst cache: {n} entrie(s), {size / 1e9:.2f} GB in {cache_dir}")
     s = prune(cache_dir, args.max_gb, dry_run=args.dry_run)
-    verb = "would evict" if s["dry_run"] else "evicted"
+    n, size = s["entries"] + s["evicted"], s["bytes"] + s["reclaimed_bytes"]
+    print(f"Burst cache {cache_dir} | Before: entries={n}, size={size / 1e9:.2f} GB")
+    verb, cleanup = ("would evict", "would remove") if s["dry_run"] else ("evicted", "removed")
     print(
-        f"prune to {args.max_gb:g} GB: {verb} {s['evicted']} entrie(s) "
-        f"({s['reclaimed_bytes'] / 1e9:.2f} GB), removed {s['stale_parts']} stale "
-        f".part file(s); now {s['entries']} entrie(s), {s['bytes'] / 1e9:.2f} GB"
+        f"Target {args.max_gb:g} GB | Entries: {verb} {s['evicted']} "
+        f"({s['reclaimed_bytes'] / 1e9:.2f} GB) | Stale parts: {cleanup} {s['stale_parts']} "
+        f"| Remaining: entries={s['entries']}, size={s['bytes'] / 1e9:.2f} GB"
     )
 
 
 def cmd_process_scenes(args):
     """Run the scenes workflow (per-pass outputs + optional monthly)."""
-    from s1grits.workflow_scenes import run_scenes_workflow
+    from s1grits.workflow_scenes import ScenesWorkflowError, run_scenes_workflow
     from s1grits.logger_config import setup_logging
     import pandas as pd
     import yaml
@@ -790,7 +740,10 @@ def cmd_process_scenes(args):
     )
     start_time = pd.Timestamp.now()
 
-    results = run_scenes_workflow(config_path, overrides=_workflow_overrides(args))
+    try:
+        results = run_scenes_workflow(config_path, overrides=_workflow_overrides(args))
+    except ScenesWorkflowError as exc:
+        results = exc.results
 
     duration = pd.Timestamp.now() - start_time
     print_summary(results)
@@ -824,152 +777,36 @@ def cmd_process_scenes(args):
 
 
 def cmd_mosaic_scenes(args):
-    """Create a multi-tile mosaic VRT or COG for per-pass scenes on a given date."""
-    import pandas as pd
-    from pathlib import Path
-
-    output_dir = Path(args.output_dir).resolve()
-    catalog_path = output_dir / 'catalog.parquet'
-
-    console.rule(
-        "[bold cyan]Create Scenes Mosaic[/bold cyan]", style="cyan"
-    )
-
-    if not catalog_path.exists():
-        console.print(
-            f"[red]ERROR: Catalog not found: {catalog_path}[/red]"
-        )
-        sys.exit(1)
+    """Create one VRT or COG per matching scene pass."""
+    from s1grits.analysis.mosaic import scene_mosaic_groups, write_scene_mosaic
 
     try:
-        df = pd.read_parquet(catalog_path)
-    except Exception as e:
-        console.print(f"[red]ERROR: Failed to read catalog: {e}[/red]")
+        groups = scene_mosaic_groups(args.output_dir, direction=args.direction, date=args.date,
+                                     start=args.start, end=args.end)
+    except (OSError, ValueError, KeyError) as exc:
+        console.print(f"[red]ERROR: {exc}[/red]")
         sys.exit(1)
 
-    # Filter to scenes only
-    if 'output_type' in df.columns:
-        df = df[df['output_type'] == 'scenes']
-    console.print(f"[dim]Loaded {len(df)} scenes records[/dim]")
-
-    # Filter by direction
-    direction = args.direction.upper()
-    if direction != 'ALL':
-        df = df[df['flight_direction'].str.upper() == direction]
-        console.print(f"[dim]Filtered to direction {direction}: {len(df)} records[/dim]")
-
-    # Filter by date or date range (catalog uses 'datetime' column)
-    if 'datetime' not in df.columns:
-        console.print("[red]ERROR: Catalog missing 'datetime' column[/red]")
-        sys.exit(1)
-
-    df['_date'] = pd.to_datetime(df['datetime'], utc=True, errors='coerce')
-    df = df.dropna(subset=['_date'])
-
-    if args.date:
-        target_date = pd.Timestamp(args.date).tz_localize('UTC')
-        df = df[df['_date'].dt.floor('min') == target_date.floor('min')]
-        console.print(
-            f"[dim]Filtered to date {args.date}: {len(df)} records[/dim]"
-        )
-    elif args.start or args.end:
-        if args.start:
-            start_ts = pd.Timestamp(args.start).tz_localize('UTC')
-            df = df[df['_date'] >= start_ts]
-        if args.end:
-            end_ts = pd.Timestamp(args.end).tz_localize('UTC')
-            df = df[df['_date'] <= end_ts]
-        console.print(
-            f"[dim]Filtered to date range: {len(df)} records[/dim]"
-        )
-    else:
-        console.print(
-            "[yellow]WARN: No --date, --start, or --end specified. "
-            "Showing all dates.[/yellow]"
-        )
-
-    if df.empty:
-        console.print("[red]ERROR: No scenes match the filter criteria[/red]")
-        sys.exit(1)
-
-    # Group by datetime (minute-floored per-pass)
-    df['_acq_grp'] = df['_date'].dt.floor('min')
-    groups = df.groupby('_acq_grp')
-
-    console.print(
-        f"[dim]{len(groups)} unique acquisition timestamp(s) found[/dim]"
-    )
-
-    # Determine output directory
-    if args.output:
-        mosaic_output_dir = Path(args.output)
-    else:
-        mosaic_output_dir = Path("analysis_results") / "mosaic_scenes"
-    mosaic_output_dir.mkdir(parents=True, exist_ok=True)
-
-    from s1grits.logger_config import get_logger
-    _logger = get_logger(__name__)
-
-    for acq_grp, grp_df in groups:
-        acq_str = acq_grp.strftime('%Y%m%dT%H%M%S')
-
-        # Collect COG paths that exist on disk
-        cog_files = []
-        for _, row in grp_df.iterrows():
-            cog_rel = row.get('cog_path')
-            if cog_rel and not pd.isna(cog_rel):
-                tile_id = row['mgrs_tile_id']
-                direction_str = row.get('flight_direction', '')
-                tile_dir = output_dir / f"{tile_id}_{direction_str}"
-                cog_full = tile_dir / cog_rel
-                if cog_full.exists():
-                    cog_files.append(str(cog_full.resolve()))
-                else:
-                    _logger.warning(
-                        "[WARN] COG not found: %s", cog_full
-                    )
-
-        if not cog_files:
-            console.print(
-                f"[yellow]WARN: No COG files on disk for {acq_str}, "
-                f"skipping[/yellow]"
-            )
+    destination = Path(args.output or 'analysis_results/mosaic_scenes')
+    prefix = args.direction if args.direction != 'ALL' else 'DualDir'
+    suffix = 'vrt' if args.format == 'vrt' else 'tif'
+    written = 0
+    for stamp, (files, missing) in groups.items():
+        if missing:
+            console.print(f"[yellow]{stamp} missing COGs for {', '.join(missing)}[/yellow]")
+        if not files:
+            console.print(f"[yellow]{stamp} skipped[/yellow]")
             continue
+        if not written:
+            _import_gdal()
+        output = (Path(args.out_file) if args.out_file and len(groups) == 1
+                  else destination / f'{prefix}_{stamp}.{suffix}')
+        write_scene_mosaic(files, output, output_format=args.format, target_crs=args.crs)
+        console.print(f"[green]{args.format.upper()} created: {output}[/green]")
+        written += 1
 
-        # Output filename
-        if args.out_file and len(groups) == 1:
-            out_path = Path(args.out_file)
-        else:
-            ext = 'vrt' if args.format == 'vrt' else 'tif'
-            out_path = mosaic_output_dir / (
-                f"{direction if direction != 'ALL' else 'DualDir'}"
-                f"_{acq_str}.{ext}"
-            )
-
-        if args.format == 'cog':
-            # Full reproject to target CRS
-            gdal = _import_gdal()
-            ref_crs = args.crs if hasattr(args, 'crs') else 'EPSG:4326'
-            vrt_path = str(out_path.with_suffix('.vrt'))
-            gdal.BuildVRT(vrt_path, cog_files)
-            gdal.Translate(
-                str(out_path), vrt_path,
-                format='COG', resampleAlg='bilinear',
-                dstSRS=ref_crs,
-            )
-            console.print(
-                f"[green]INFO   COG created: {out_path}[/green]"
-            )
-        else:
-            # VRT (fast, no reprojection)
-            gdal = _import_gdal()
-            gdal.BuildVRT(str(out_path), cog_files)
-            console.print(
-                f"[green]INFO   VRT created: {out_path}[/green]"
-            )
-
-    console.print("\n[bold green]Done.[/bold green]")
-    sys.exit(0)
+    console.print(f"Scene groups: {written} written, {len(groups) - written} skipped")
+    sys.exit(0 if written else 1)
 
 
 def cmd_serve(args):
@@ -1054,7 +891,7 @@ Examples:
 
   # Create per-pass scenes mosaic
   s1grits mosaic_scenes --output-dir ./output_scenes_hARDCp --direction ASCENDING --date 2024-03-15
-  s1grits mosaic_scenes --output-dir ./output_scenes_hARDCp --direction ASCENDING --start 2024-01 --end 2024-03
+  s1grits mosaic_scenes --output-dir ./output_scenes_hARDCp --direction ASCENDING --start 2024-01-01 --end 2024-03-31
         '''
     )
 
@@ -1159,7 +996,7 @@ Examples:
     # catalog inspect
     p = catalog_sub.add_parser(
         'inspect',
-        help='Show global coverage summary (completeness per tile and direction)'
+        help='Show catalog record months by tile and direction'
     )
     p.add_argument('--output-dir', required=True, help='Output root directory')
     p.set_defaults(func=cmd_catalog_inspect)
@@ -1171,7 +1008,7 @@ Examples:
     # tile inspect
     p = tile_sub.add_parser(
         'inspect',
-        help='Show detailed temporal completeness for a single MGRS tile'
+        help='Show catalog record months and gaps for a single MGRS tile'
     )
     p.add_argument('--tile', required=True, help='MGRS tile ID (e.g., 50RKV)')
     p.add_argument('--direction', required=False, default=None,
@@ -1385,13 +1222,13 @@ Examples:
         help='Flight direction. ALL includes both directions.',
     )
     parser_mosaic_scenes.add_argument(
-        '--date', help='Single date YYYY-MM-DD'
+        '--date', help='UTC calendar day YYYY-MM-DD'
     )
     parser_mosaic_scenes.add_argument(
         '--start', help='Start date YYYY-MM-DD (for date range)'
     )
     parser_mosaic_scenes.add_argument(
-        '--end', help='End date YYYY-MM-DD (for date range)'
+        '--end', help='Inclusive end date YYYY-MM-DD (UTC)'
     )
     parser_mosaic_scenes.add_argument(
         '--format', choices=['vrt', 'cog'], default='vrt',
@@ -1402,7 +1239,7 @@ Examples:
         help='Target CRS for COG output (default: EPSG:4326)'
     )
     parser_mosaic_scenes.add_argument(
-        '--out-file', help='Output file path (auto-named if omitted)'
+        '--out-file', help='Explicit output file for a single matching pass'
     )
     parser_mosaic_scenes.add_argument(
         '--output',

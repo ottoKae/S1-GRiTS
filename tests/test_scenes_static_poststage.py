@@ -36,16 +36,32 @@ def test_poststage_processes_only_successful_scene_tiles(monkeypatch):
     assert "static" not in out["17MPV"]
 
 
-def test_poststage_failure_policy(monkeypatch):
-    monkeypatch.setattr(
-        static, "run_static_layer_workflow",
-        lambda *args, **kwargs: {"17MPU": {"status": "failed", "error": "download"}},
-    )
-    results = {"17MPU": {"status": "success"}}
-    with pytest.raises(RuntimeError, match="Static post-stage failed"):
-        scenes._run_static_poststage(
-            "scenes.yaml",
-            {"static_layers": {"run_after_scenes": True, "on_failure": "fail"}},
-            None,
-            results,
-        )
+@pytest.mark.parametrize("policy", ["warn", "fail"])
+def test_poststage_failure_policy(tmp_path, monkeypatch, policy):
+    import pandas as pd
+    from test_smonthly_static_contract import DIRN, TILE, TRACK, _write_smonthly
+
+    def fail_query(**_):
+        raise RuntimeError("ASF metadata unavailable")
+
+    _write_smonthly(tmp_path)
+    config = {
+        "output": {"base_dir": str(tmp_path)},
+        "roi": {"flight_direction": DIRN},
+        "static_layers": {"run_after_scenes": True, "on_failure": policy},
+    }
+    lut = pd.DataFrame({"jpl_burst_id": ["a"], "track_number": [TRACK]})
+    monkeypatch.setattr(static, "load_config", lambda _: config)
+    monkeypatch.setattr(static, "_get_lut_for_tile", lambda *args: lut)
+    monkeypatch.setattr("s1grits.asf_tiles.query_rtc_static_metadata_by_burst_ids", fail_query)
+    results = {TILE: {"status": "success"}}
+    if policy == "fail":
+        with pytest.raises(scenes.ScenesWorkflowError, match="ASF metadata unavailable") as exc:
+            scenes._run_static_poststage("scenes.yaml", config, None, results)
+        assert exc.value.results[TILE]["status"] == "failed"
+    else:
+        scenes._run_static_poststage("scenes.yaml", config, None, results)
+        assert results[TILE]["status"] == "success"
+    assert results[TILE]["static_status"] == "failed"
+    assert "ASF metadata unavailable" in results[TILE]["static"]["error"]
+    assert not (tmp_path / "catalog.parquet").exists()

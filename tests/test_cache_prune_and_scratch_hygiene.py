@@ -68,17 +68,51 @@ def test_prune_dry_run_deletes_nothing(tmp_path):
 
 
 def test_prune_under_budget_is_noop_and_removes_stale_parts(tmp_path):
-    _fill(tmp_path, n=2, mb=1)
-    stale = tmp_path / "deadbeef__x.bin.part.12345"
-    stale.write_bytes(b"partial")
+    urls = _fill(tmp_path, n=2, mb=1)
+    data, meta = burst_cache._CACHE._paths(urls[0])
+    stale = [p.with_name(p.name + ".part.12345") for p in (data, meta)]
     old = time.time() - 7200
-    os.utime(stale, (old, old))
-    fresh = tmp_path / "cafef00d__y.bin.part.99999"
+    for part in stale:
+        part.write_bytes(b"partial")
+        os.utime(part, (old, old))
+    fresh = data.with_name(data.name + ".part.99999")
     fresh.write_bytes(b"in-flight")
     s = burst_cache.prune(tmp_path, max_gb=1.0)
     assert s["evicted"] == 0
-    assert s["stale_parts"] == 1
-    assert not stale.exists() and fresh.exists()  # in-flight writer untouched
+    assert s["stale_parts"] == 2
+    assert not any(part.exists() for part in stale) and fresh.exists()
+
+
+def test_prune_leaves_unrelated_files_out_of_usage_and_deletion(tmp_path):
+    _fill(tmp_path, n=1)
+    names = ("model.bin", "model.sha256", "parallel.part.001", "deadbeef__x.bin.part.123")
+    for name in names:
+        path = tmp_path / name
+        path.write_bytes(b"unrelated")
+        os.utime(path, (1, 1))
+    assert burst_cache.usage(tmp_path) == (1, 1_000_000)
+    for dry in (True, False):
+        report = burst_cache.prune(tmp_path, max_gb=0, dry_run=dry)
+        assert report["evicted"] == 1 and report["stale_parts"] == 0
+        assert burst_cache.usage(tmp_path)[0] == int(dry)
+        assert all((tmp_path / name).read_bytes() == b"unrelated" for name in names)
+
+
+def test_failed_eviction_preserves_checksum_and_byte_count(tmp_path, monkeypatch):
+    (url,) = _fill(tmp_path, n=1)
+    data, meta = burst_cache._CACHE._paths(url)
+    unlink = Path.unlink
+
+    def deny_one(path, *args, **kwargs):
+        if path == data:
+            raise PermissionError("busy")
+        return unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", deny_one)
+    report = burst_cache.prune(tmp_path, max_gb=0)
+    assert (report["evicted"], report["reclaimed_bytes"]) == (0, 0)
+    assert (report["entries"], report["bytes"]) == (1, 1_000_000)
+    assert data.exists() and meta.exists()
 
 
 def test_usage_counts_committed_entries(tmp_path):

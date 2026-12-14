@@ -6,14 +6,9 @@ import json
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 from s1grits.resolver import CubeResolver
-
-STATIC_BANDS = (
-    "local_inc_angle", "inc_angle", "ls_map", "number_of_looks",
-    "rtc_anf_beta0", "rtc_anf_sigma0",
-)
+from s1grits.workflow_static import ALL_STATIC_LAYERS as STATIC_BANDS
 
 
 def _sample_stats(array, step=1024, block=128):
@@ -77,25 +72,30 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     resolver = CubeResolver(root)
-    catalog = pd.read_parquet(root / "catalog.parquet")
     report = {"root": str(root), "groups": {}, "problems": []}
     rng = np.random.default_rng(20260811)
 
     for geometry_group in args.group:
-        dynamic_row = catalog[
-            (catalog.product_type == "smonthly")
-            & (catalog.geometry_group_id == geometry_group)
-        ]
-        if len(dynamic_row) != 1:
-            report["problems"].append(
-                f"{geometry_group}: expected one smonthly record, got {len(dynamic_row)}"
-            )
+        dynamic = resolver.query(product_type="smonthly", geometry_group_id=geometry_group)
+        if dynamic.empty:
+            report["problems"].append(f"{geometry_group}: no smonthly records")
             continue
-        row = dynamic_row.iloc[0]
-        ds = resolver.open_stack(
-            str(row.tile_id), ["smonthly", "static"],
-            direction=str(row.flight_direction), geometry_group_id=geometry_group,
-        )
+        try:
+            row = resolver._single_asset_record(dynamic, "smonthly")
+            ds = resolver.open_stack(
+                str(row.tile_id), ["smonthly", "static"],
+                direction=str(row.flight_direction), geometry_group_id=geometry_group,
+            )
+        except (ValueError, OSError, KeyError) as exc:
+            report["problems"].append(f"{geometry_group}: {exc}")
+            continue
+        if isinstance(ds, dict):
+            report["problems"].append(f"{geometry_group}: cannot merge smonthly/static assets")
+            continue
+        missing = {"VV_dB", "VH_dB", *STATIC_BANDS}.difference(ds.data_vars)
+        if missing:
+            report["problems"].append(f"{geometry_group}: missing bands {sorted(missing)}")
+            continue
         group_report = {
             "sizes": {k: int(v) for k, v in ds.sizes.items()},
             "static": {}, "ml_patches": [],
@@ -108,7 +108,7 @@ def main():
             )
 
         height, width = ds.sizes["y"], ds.sizes["x"]
-        patch = args.patch_size
+        patch = min(args.patch_size, height, width)
         accepted = attempts = 0
         while accepted < args.patches and attempts < args.patches * 100:
             attempts += 1

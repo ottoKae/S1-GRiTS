@@ -58,6 +58,7 @@ from s1grits.scenes.mosaic import (
     _ws_mosaic_align,
 )
 from s1grits.scenes.qc import (
+    DEFAULT_INTERIOR_HOLE_MAX_FRAC,
     _interior_hole_fraction,
     _missing_interior_bursts,
 )
@@ -241,13 +242,14 @@ def _write_scenes_output(
     track_footprint_ids: dict | None = None,
     incomplete_policy: str = "skip",
     incomplete_sink: list | None = None,
-    interior_hole_max_frac: float = 0.005,
+    interior_hole_max_frac: float = DEFAULT_INTERIOR_HOLE_MAX_FRAC,
     rebuild_on_mismatch: bool = False,
     blockwise_threads: int = 1,
     resampling_method: str = "nearest",
     intra_pass_method: str = "first_valid_pixel",
     clean_source_rows: list[int] | None = None,
     looks_assets: dict | None = None,
+    existing_scene_sources: dict | None = None,
 ) -> list[dict]:
     """
     Write per-acquisition-group scene products.
@@ -273,6 +275,7 @@ def _write_scenes_output(
             raise ValueError(f'{intra_pass_method} requires unfiltered 30 m nearest-neighbor inputs')
         if (copol_name, crosspol_name) != ('VV_dB', 'VH_dB'):
             raise ValueError(f'{intra_pass_method} currently supports VV/VH only')
+    if strategy_enabled or clean_source_rows is not None:
         if (clean_source_rows is None or '_source_row' not in df_rtc_ts
                 or len(set(clean_source_rows)) != len(clean_dates)
                 or df_rtc_ts['_source_row'].duplicated().any()
@@ -285,6 +288,7 @@ def _write_scenes_output(
         if rows_by_source.loc[clean_source_rows, 'opera_id'].duplicated().any():
             raise ValueError(f'{intra_pass_method} requires unique OPERA source assets')
         source_to_index = {row: i for i, row in enumerate(clean_source_rows)}
+    if strategy_enabled:
         for array, profile in zip(final_vv + final_vh, prof_vv + prof_vh):
             if (array is None or not isinstance(profile, Mapping)
                     or profile.get('crs') is None or profile.get('transform') is None):
@@ -403,9 +407,10 @@ def _write_scenes_output(
         _key = (int(row['pass_id']), int(row['acq_group_id_within_mgrs_tile']))
         _acq_group_to_rows.setdefault(_key, []).append(row)
     _dt_str_to_clean_idx: dict[str, list[int]] = {}
-    for _ci, _cd in enumerate(clean_dates):
-        _cd_str = pd.Timestamp(_cd).tz_convert('UTC').strftime('%Y%m%dT%H%M%S')
-        _dt_str_to_clean_idx.setdefault(_cd_str, []).append(_ci)
+    if clean_source_rows is None:
+        for _ci, _cd in enumerate(clean_dates):
+            _cd_str = pd.Timestamp(_cd).tz_convert('UTC').strftime('%Y%m%dT%H%M%S')
+            _dt_str_to_clean_idx.setdefault(_cd_str, []).append(_ci)
 
     if generate_cog:
         scenes_cog_dir.mkdir(parents=True, exist_ok=True)
@@ -495,14 +500,18 @@ def _write_scenes_output(
         """
         _rows = item[1]
         _idx: list[int] = []
-        if strategy_enabled:
-            _idx = [source_to_index[int(r['_source_row'])]
-                    for r in sorted(_rows, key=lambda r: str(r['opera_id']))
-                    if int(r['_source_row']) in source_to_index]
+        if clean_source_rows is not None:
+            if strategy_enabled:
+                _rows = sorted(_rows, key=lambda r: str(r['opera_id']))
+            _idx = [source_to_index[r['_source_row']] for r in _rows
+                    if r['_source_row'] in source_to_index]
+            if not strategy_enabled:
+                _idx.sort()  # FIRST follows the original decoded source order.
         else:
             for _r in _rows:
                 _r_str = pd.Timestamp(_r['acq_dt']).tz_convert('UTC').strftime('%Y%m%dT%H%M%S')
                 _idx.extend(_dt_str_to_clean_idx.get(_r_str, []))
+            _idx = list(dict.fromkeys(_idx))
         if not do_despeckle:
             # Blockwise despeckle-off reads each destination block lazily in the
             # writer (_mosaic_align_scene_window); building the full-frame mosaic
@@ -554,6 +563,8 @@ def _write_scenes_output(
     for _acq_i, _prep in _iter_prefetched(_acq_iter, _prep_acquisition, _use_pipeline):
         (_pass_id_key, _acq_grp_key), rows = _acq_iter[_acq_i - 1]
         indices, arr_vv_lin, arr_vh_lin, _vv_despeckled, _vh_despeckled = _prep
+        if not indices:
+            continue
         _rep_ts = min(pd.Timestamp(r['acq_dt']).tz_convert('UTC') for r in rows)
         acq_ts = _rep_ts
         dt_str = acq_ts.strftime('%Y%m%dT%H%M%S')
@@ -594,16 +605,15 @@ def _write_scenes_output(
         except Exception:
             _age_days = None
 
-        jpl_burst_ids = [str(r['jpl_burst_id']) for r in rows] if rows else []
-        opera_ids     = [str(r['opera_id'])      for r in rows] if rows else []
+        loaded_rows = (rows if clean_source_rows is None else
+                       [rows_by_source.loc[clean_source_rows[i]] for i in indices])
+        jpl_burst_ids = [str(r['jpl_burst_id']) for r in loaded_rows]
+        opera_ids = [str(r['opera_id']) for r in loaded_rows]
         track_number  = int(rows[0]['track_number']) if rows else -1
         pass_id       = int(rows[0]['pass_id'])       if rows else -1
         _item_id = f"{mgrs_tile_id}_{direction_label}_{dt_str}"
         if strategy_enabled:
             _item_id += f'_TK{_track_tok}_{_scenes_sig}'
-            loaded_rows = [rows_by_source.loc[clean_source_rows[i]] for i in indices]
-            opera_ids = [str(r['opera_id']) for r in loaded_rows]
-            jpl_burst_ids = [str(r['jpl_burst_id']) for r in loaded_rows]
 
         # Interior-gap QC decision.
         # Edge truncation (bursts missing at the along-track ENDS) is normal and
@@ -618,7 +628,9 @@ def _write_scenes_output(
         _footprint_ids = (
             (track_footprint_ids or {}).get(_track_tok_raw) or set(jpl_burst_ids)
         )
-        _interior_missing = _missing_interior_bursts(_footprint_ids, jpl_burst_ids)
+        # Compare the candidate footprint before classifying download failures.
+        present = jpl_burst_ids if strategy_enabled else [r["jpl_burst_id"] for r in rows]
+        _interior_missing = _missing_interior_bursts(_footprint_ids, present)
 
         def _qc_decision(_raw_vv_finite) -> str:
             """Return 'keep' or 'skip' from a raw-VV finite mask; raise on the
@@ -722,7 +734,7 @@ def _write_scenes_output(
                 'month':         acq_ts.strftime('%Y-%m') if hasattr(acq_ts, 'strftime') else str(acq_ts)[:7],
                 'geometry_group_id': f"{mgrs_tile_id}_{direction_label}_TK{_track_tok}",
                 'track':         track_number,
-                'n_bursts':      len(indices) if strategy_enabled else n_bursts,
+                'n_bursts':      len(indices),
                 'n_scenes':      None,
                 'jpl_burst_ids': jpl_burst_ids,
                 'opera_ids':     opera_ids,
@@ -837,6 +849,19 @@ def _write_scenes_output(
                 band_names=_band_names,
                 rebuild_on_mismatch=rebuild_on_mismatch,
             )
+            _time_keys = (
+                np.asarray(pd.to_datetime(_g_group['time'][:]).strftime('%Y%m%dT%H%M%S'))
+                if _g_group['time'].shape[0] > 0 else np.asarray([], dtype=object)
+            )
+            if dt_str in set(_time_keys.tolist()):
+                _time_index = int(np.where(_time_keys == dt_str)[0][0])
+                if existing_scene_sources:
+                    old_sources = existing_scene_sources.get((_item_id, zarr_path_group.absolute()))
+                    if old_sources is not None and old_sources != opera_ids:
+                        raise ValueError(
+                            f"FIRST acquisition sources changed for {_item_id}. "
+                            "Retry with the original inputs or use a separate output root."
+                        )
             _g_group.attrs['processing_signature'] = _scenes_sig
             _g_group.attrs['product_variant'] = _scenes_variant
             _g_group.attrs['processing_variant_json'] = json.dumps(_scenes_variant_vals)
@@ -846,12 +871,6 @@ def _write_scenes_output(
             _g_group.attrs['geometry_group_id'] = (
                 f"{mgrs_tile_id}_{direction_label}_TK{_track_tok}"
             )
-            _time_keys = (
-                np.asarray(pd.to_datetime(_g_group['time'][:]).strftime('%Y%m%dT%H%M%S'))
-                if _g_group['time'].shape[0] > 0 else np.asarray([], dtype=object)
-            )
-            if dt_str in set(_time_keys.tolist()):
-                _time_index = int(np.where(_time_keys == dt_str)[0][0])
 
         if _time_index is None:
             # Interior-hole QC BEFORE reserving a timestep.

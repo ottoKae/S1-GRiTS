@@ -14,6 +14,7 @@ import zarr
 from s1grits.analysis import derive_cube, register_product
 from s1grits.analysis.catalog import resync_catalog_from_filesystem
 from s1grits.catalog_registration import REGISTRATION_FILE
+from s1grits.canonical_catalog_schema import deduplicate_catalog, read_tile_catalog_for_merge
 from s1grits.catalog_validator import validate_catalog_integrity
 from s1grits.resolver import CubeResolver
 from test_cube_derivatives import hashes
@@ -44,6 +45,10 @@ def test_register_groups_and_rebuild(grouped, tmp_path, stac_format):
             assert ds.VV_dB[0, 0, 0] == value
         assert r._asset_path(row).resolve() == bundle.resolve()
     tile = CubeResolver(root/'17MPU')
+    updated = read_tile_catalog_for_merge(tile.root / 'catalog.parquet')
+    merged = deduplicate_catalog(pd.concat([r.catalog, updated], ignore_index=True))
+    assert sorted(merged.item_id) == ['a', 'b']
+    assert all((root / path).resolve() == bundle.resolve() for path in merged.zarr_path)
     assert (tile.root/tile.catalog.iloc[0].registration_path).is_file()
     with tile.open(tile.catalog.iloc[1]) as ds:
         assert ds.VV_dB[0, 0, 0] == 9

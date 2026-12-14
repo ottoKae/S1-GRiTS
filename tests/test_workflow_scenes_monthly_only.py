@@ -12,18 +12,10 @@ from s1grits.scenes import pipeline as ws_pipeline
 from s1grits.scenes import smonthly_writer as ws_smw
 
 
-def test_valid_clean_indices_from_scene_records_maps_utc_times():
-    clean_dates = [
-        pd.Timestamp("2020-01-01T00:00:00Z"),
-        pd.Timestamp("2020-01-13T00:00:00Z"),
-        pd.Timestamp("2020-01-25T00:00:00Z"),
-    ]
-    scene_records = [
-        {"datetime": pd.Timestamp("2020-01-13T00:00:00")},
-        {"datetime": pd.Timestamp("2020-01-25T08:00:00+08:00")},
-    ]
-
-    assert ws._valid_clean_indices_from_scene_records(clean_dates, scene_records) == {1, 2}
+def test_scene_qc_matches_products_even_when_clean_rows_are_reordered():
+    frame = pd.DataFrame({"_source_row": [10, 20, 30], "opera_id": ["A", "B", "C"]})
+    records = [{"opera_ids": ["A", "C"]}]
+    assert ws._valid_clean_indices_from_scene_records([20, 30, 10], frame, records) == {1, 2}
 
 
 def test_mosaic_align_window_reprojects_only_requested_block():

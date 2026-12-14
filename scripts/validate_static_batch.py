@@ -6,13 +6,9 @@ import json
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
-import zarr
 
-BANDS = (
-    "local_inc_angle", "inc_angle", "ls_map", "number_of_looks",
-    "rtc_anf_beta0", "rtc_anf_sigma0",
-)
+from s1grits.resolver import CubeResolver
+from s1grits.workflow_static import ALL_STATIC_LAYERS as BANDS
 
 
 def main() -> int:
@@ -20,24 +16,32 @@ def main() -> int:
     parser.add_argument("root", type=Path)
     args = parser.parse_args()
     root = args.root.resolve()
-    catalog = pd.read_parquet(root / "catalog.parquet")
-    dynamic = catalog[catalog.product_type == "smonthly"]
-    static = catalog[catalog.product_type == "static"]
+    resolver = CubeResolver(root)
+    dynamic = resolver.query(product_type="smonthly")
+    static = resolver.query(product_type="static")
     problems: list[str] = []
     checked: list[str] = []
+    if dynamic.empty:
+        problems.append("No applicable smonthly/static records")
 
-    for _, dyn in dynamic.iterrows():
+    keys = ["tile_id", "flight_direction", "geometry_group_id"]
+    for (tile, direction, geometry), rows in dynamic.groupby(keys, dropna=False):
         matches = static[
-            (static.tile_id == dyn.tile_id)
-            & (static.flight_direction == dyn.flight_direction)
-            & (static.geometry_group_id == dyn.geometry_group_id)
+            (static.tile_id == tile)
+            & (static.flight_direction == direction)
+            & (static.geometry_group_id == geometry)
         ]
-        if len(matches) != 1:
-            problems.append(f"{dyn.geometry_group_id}: static matches={len(matches)}")
+        if matches.empty:
+            problems.append(f"{geometry}: static matches=0")
             continue
-        stat = matches.iloc[0]
-        dg = zarr.open_group(str(root / dyn.tile_id / Path(dyn.zarr_path)), mode="r")
-        sg = zarr.open_group(str(root / stat.tile_id / Path(stat.zarr_path)), mode="r")
+        try:
+            dyn = resolver._single_asset_record(rows, "smonthly")
+            stat = resolver._single_asset_record(matches, "static")
+            dg = resolver.open_group(dyn)
+            sg = resolver.open_group(stat)
+        except (ValueError, OSError, KeyError) as exc:
+            problems.append(f"{geometry}: {exc}")
+            continue
         shape = (dg["y"].shape[0], dg["x"].shape[0])
         bands_ok = all(b in sg and sg[b].shape == shape and sg[b].ndim == 2 for b in BANDS)
         grid_ok = (
@@ -53,7 +57,7 @@ def main() -> int:
             and sg.attrs.get("temporal_composite") == "none"
         )
         height, width = shape
-        finite = any(
+        finite = bands_ok and any(
             np.isfinite(
                 sg["local_inc_angle"][y:min(y + 64, height), x:min(x + 64, width)]
             ).any()
