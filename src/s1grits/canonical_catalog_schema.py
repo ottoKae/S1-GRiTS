@@ -346,12 +346,31 @@ def make_grid_id(
         crs: Any pyproj-recognised CRS string
         transform: Affine geotransform [a, b, c, d, e, f]
         width, height: Grid dimensions in pixels
-        resolution: Optional explicit resolution(s). If None, derived from transform[0].
+        resolution: Defaults to both pixel sizes from the affine transform.
         version: Hash algorithm version (bump if rules change)
 
     Returns:
         12-character hex string (48 bits)
     """
+    # Affine iterates over all nine matrix entries; only six define the grid.
+    transform = transform[:6]
+    if resolution is None:
+        resolution = [abs(float(transform[0])), abs(float(transform[4]))]
+    return _grid_hash(tile_id, crs, transform, width, height, resolution, version)
+
+
+def _canonical_grid_pair(first, second, tile_id, crs, transform, width, height) -> str | None:
+    """Recognize only the legacy and current IDs of the same declared grid."""
+    if any(v is None for v in (tile_id, crs, transform, width, height)):
+        return None
+    grid = (tile_id, crs, transform[:6], width, height)
+    canonical = make_grid_id(*grid)
+    legacy = _grid_hash(*grid, resolution=None, version=1)
+    return canonical if {first, second} == {canonical, legacy} else None
+
+
+def _grid_hash(tile_id, crs, transform, width, height, resolution, version):
+    """A missing resolution reproduces pre-fix Zarr IDs for compatibility checks."""
     from pyproj import CRS as _CRS
 
     _crs_obj = _CRS.from_user_input(crs)

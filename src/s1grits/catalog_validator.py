@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
 import pandas as pd
 
 from s1grits.logger_config import get_logger
@@ -85,7 +86,7 @@ def validate_catalog_integrity(
     result.total_records = len(df)
 
     # Filter to complete, schema-compatible records
-    from s1grits.canonical_catalog_schema import filter_complete_records
+    from s1grits.canonical_catalog_schema import _canonical_grid_pair, filter_complete_records
     from s1grits.resolver import CubeResolver
     resolver = CubeResolver(output_root)
     df = filter_complete_records(df, require_grid=True)
@@ -112,16 +113,21 @@ def validate_catalog_integrity(
             result.errors.append(msg) if strict else result.warnings.append(msg)
 
     # ---- Check 2+3: Zarr attrs vs catalog ----
-    _zarr_checked = set()
+    _zarr_checked = {}
     for _, row in df.iterrows():
         _zp = row.get("zarr_path")
         if not _zp or pd.isna(_zp):
             continue
         _zarr_full = resolver._asset_path(row)
         _key = (str(_zarr_full.resolve()), resolver._group_name(row))
-        if _key in _zarr_checked:
+        # Several dates can share a store. Reuse a check only for the same declared grid.
+        previous = _zarr_checked.get(_key)
+        if previous is not None and all(
+            np.array_equal(previous.get(k), row.get(k))
+            for k in ("grid_id", "tile_id", "crs", "transform", "width", "height")
+        ):
             continue
-        _zarr_checked.add(_key)
+        _zarr_checked[_key] = row
         if not _zarr_full.exists():
             continue
 
@@ -139,9 +145,18 @@ def validate_catalog_integrity(
         _cat_gid = row.get("grid_id")
         _zarr_gid = g.attrs.get("grid_id")
         if _cat_gid and _zarr_gid and _cat_gid != _zarr_gid:
-            result.errors.append(
-                f"grid_id mismatch for {_zp}: catalog={_cat_gid}, Zarr={_zarr_gid}"
+            # Pre-4.1 stores omitted resolution from the hash. Confirm both grids first.
+            same_grid = all(
+                np.array_equal(row.get(k), g.attrs.get(k))
+                for k in ("crs", "transform", "width", "height")
             )
+            if not same_grid or _canonical_grid_pair(
+                _cat_gid, _zarr_gid, row.get("tile_id"), row.get("crs"),
+                row.get("transform"), row.get("width"), row.get("height"),
+            ) is None:
+                result.errors.append(
+                    f"grid_id mismatch for {_zp}: catalog={_cat_gid}, Zarr={_zarr_gid}"
+                )
 
         # Check time dimension
         _cat_time = row.get("product_type") not in ("static",)

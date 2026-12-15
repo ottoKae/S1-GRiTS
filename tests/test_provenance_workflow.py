@@ -168,6 +168,48 @@ def _forbid_image_writes(monkeypatch):
     monkeypatch.setattr(zarr.Array, "resize", forbidden)
 
 
+def test_inventory_accepts_only_the_matching_legacy_scene_grid(case):
+    from s1grits.catalog_validator import validate_catalog_integrity
+    from s1grits.provenance_inventory import collect_inventory
+
+    case.config["metadata"]["provenance"]["enabled"] = False
+    case.config["processing"]["monthly"]["only"] = False
+    case.rows = [row for row in case.rows if row["track_number"] == 18]
+    assert case.run()[TILE]["status"] == "success"
+    store, = case.root.glob("*/scenes_*/zarr/*.zarr")
+    group = zarr.open_group(store, mode="r+")
+    relative = store.relative_to(case.root).as_posix()
+    assert group.attrs["grid_id"] != "ad46b99d4981"
+    assert validate_catalog_integrity(case.root).valid
+    # Legacy scene ID for this 4 x 3 grid, without the resolution field.
+    group.attrs["grid_id"] = "ad46b99d4981"
+    before = _snapshot(case.root)
+    assert validate_catalog_integrity(case.root).valid
+    inventory = collect_inventory(case.root, store_paths=[relative])
+    assert {row["grid_id"] for row in inventory["outputs"]} == {"ad46b99d4981"}
+    assert _snapshot(case.root) == before
+    transform = group.attrs["transform"]
+    group.attrs["transform"] = [*transform[:2], transform[2] + 30, *transform[3:]]
+    assert any("grid_id mismatch" in e for e in validate_catalog_integrity(case.root).errors)
+    with pytest.raises(ValueError, match="grid metadata"):
+        collect_inventory(case.root, store_paths=[relative])
+    group.attrs["transform"] = transform
+    group.attrs["grid_id"] = "wrong"
+    assert any("grid_id mismatch" in e for e in validate_catalog_integrity(case.root).errors)
+    with pytest.raises(ValueError, match="grid identity"):
+        collect_inventory(case.root, store_paths=[relative])
+
+    # The second acquisition shares the first one's store, but has its own catalog row.
+    group.attrs["grid_id"] = "ad46b99d4981"
+    catalog = case.root / "catalog.parquet"
+    rows = pd.read_parquet(catalog)
+    first, second = rows.index[rows["product_type"] == "scenes"]
+    assert rows.loc[first, "zarr_path"] == rows.loc[second, "zarr_path"]
+    rows.loc[second, "grid_id"] = "wrong"
+    rows.to_parquet(catalog, index=False)
+    assert any("grid_id mismatch" in e for e in validate_catalog_integrity(case.root).errors)
+
+
 def test_real_yaml_multiple_months_tracks_and_native_numerical_parity(case):
     assert find_unknown_config_keys(case.config) == []
     result = case.run()

@@ -16,6 +16,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 import zarr
 
+from .canonical_catalog_schema import _canonical_grid_pair
 from .provenance_contract import canonical_json, logical_output_id, sanitize_asset_url
 
 _METADATA_FILES = ("zarr.json", ".zgroup", ".zattrs", ".zarray", ".zmetadata")
@@ -192,8 +193,7 @@ def _scene_at(group, index: int, stamp: str, commits: list[dict]) -> dict | None
     return candidates[0]
 
 
-def _catalog_scene(rows: list[dict], group_name: str, stamp: str, item: dict | None,
-                   grid_id: str | None) -> dict | None:
+def _catalog_scene(rows: list[dict], group_name: str, stamp: str, item: dict | None) -> dict | None:
     candidates = [row for row in rows if str(row.get("zarr_group") or "") == group_name
                   and row.get("datetime") is not None and _time(row["datetime"]) == stamp]
     if item:
@@ -206,10 +206,7 @@ def _catalog_scene(rows: list[dict], group_name: str, stamp: str, item: dict | N
         if rows and item and any(row.get("item_id") == item["item_id"] for row in rows):
             raise ValueError("Catalog scene disagrees with group/time identity")
         return None
-    row = candidates[0]
-    if grid_id and row.get("grid_id") and row["grid_id"] != grid_id:
-        raise ValueError("Catalog and Zarr grid identity disagree")
-    return row
+    return candidates[0]
 
 
 def _sources(item: dict | None, row: dict | None, collection: str | None,
@@ -370,7 +367,7 @@ def _collect_inventory(dataset_root: Path, *, store_paths: list[str],
                         if start_date and date < start_date: continue
                         if end_date and date > end_date: continue
                 item = _scene_at(group, index, stamp, commits) if scene else None
-                row = _catalog_scene(store_rows, name, stamp, item, attrs.get("grid_id")) if scene else None
+                row = _catalog_scene(store_rows, name, stamp, item) if scene else None
                 item_id = (item or {}).get("item_id") or (row or {}).get("item_id")
                 if scene and item_id is None:
                     raise ValueError("Scene identity requires a matching commit or Catalog record")
@@ -382,6 +379,13 @@ def _collect_inventory(dataset_root: Path, *, store_paths: list[str],
                     for key in ("crs", "transform", "width", "height"):
                         if attrs.get(key) is not None and row.get(key) is not None and attrs[key] != row[key]:
                             raise ValueError("Catalog and Zarr grid metadata disagree")
+                    stored_id, catalog_id = attrs.get("grid_id"), row.get("grid_id")
+                    if stored_id and catalog_id and stored_id != catalog_id:
+                        if _canonical_grid_pair(
+                            stored_id, catalog_id, tile, attrs.get("crs"), attrs.get("transform"),
+                            attrs.get("width"), attrs.get("height"),
+                        ) is None:
+                            raise ValueError("Catalog and Zarr grid identity disagree")
                 if scene:
                     evidence["scene_mappings"].append({"zarr_group": name, "time_index": index,
                         "time_value_utc": stamp, "source_item_id": item_id,

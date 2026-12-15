@@ -92,6 +92,7 @@ def test_grid_id_is_deterministic_join_key(tmp_path):
     b = make_grid_id("17MPU", CRS, tfm, 24, 16)
     c = make_grid_id("17MPU", CRS, tfm, 25, 16)  # different grid
     assert a == b and a != c
+    assert a == make_grid_id("17MPU", CRS, tfm + [0, 0, 1], 24, 16, resolution=[30, 30])
 
 
 def test_catalog_schema_keeps_ml_columns():

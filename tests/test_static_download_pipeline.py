@@ -16,7 +16,8 @@ from rasterio.transform import Affine  # noqa: E402
 import s1grits.workflow_static as ws  # noqa: E402
 
 
-def test_downloaded_static_layer_is_written_on_reference_grid(tmp_path, monkeypatch):
+@pytest.mark.parametrize("legacy", [False, True])
+def test_downloaded_static_layer_is_written_on_reference_grid(tmp_path, monkeypatch, legacy):
     tile = "17MPU"
     direction = "DESCENDING"
     static_dir = tmp_path / tile / f"static_{direction}"
@@ -54,9 +55,10 @@ def test_downloaded_static_layer_is_written_on_reference_grid(tmp_path, monkeypa
 
     # Match the canonical id that a real scenes store would carry.
     from s1grits.canonical_catalog_schema import make_grid_id
-    reference["grid_id"] = make_grid_id(
+    canonical = make_grid_id(
         tile, "EPSG:32617", list(transform)[:6], len(x), len(y)
     )
+    reference["grid_id"] = "45496ad4b52f" if legacy else canonical
     result = ws._process_one_static_group(
         rows=rows,
         layers=["local_inc_angle"],
@@ -89,8 +91,7 @@ def test_downloaded_static_layer_is_written_on_reference_grid(tmp_path, monkeypa
     np.testing.assert_array_equal(g["local_inc_angle"][:], expected)
     np.testing.assert_array_equal(g["x"][:], x)
     np.testing.assert_array_equal(g["y"][:], y)
-    assert g.attrs["grid_id"] == reference["grid_id"]
-    assert g.attrs["reference_grid_id"] == reference["grid_id"]
+    assert g.attrs["grid_id"] == g.attrs["reference_grid_id"] == canonical
     assert g.attrs["geometry_group_id"] == f"{tile}_{direction}_TK40"
     assert g.attrs["grid_source"] == "workflow_scenes"
 

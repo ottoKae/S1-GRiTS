@@ -936,12 +936,19 @@ def _process_one_static_group(
             g_zarr.attrs['reference_product_label'] = reference_grid['product_label']
             g_zarr.attrs['reference_zarr_path'] = str(reference_grid['path'].relative_to(static_dir.parent)).replace('\\', '/')
             if reference_grid.get('grid_id'):
-                g_zarr.attrs['reference_grid_id'] = str(reference_grid['grid_id'])
-                if str(g_zarr.attrs.get('grid_id')) != str(reference_grid['grid_id']):
-                    raise RuntimeError(
-                        "Static grid_id does not match its dynamic reference; "
-                        "refusing to write a misregistered product."
+                reference_id = str(reference_grid['grid_id'])
+                if g_zarr.attrs['grid_id'] != reference_id:
+                    from s1grits.canonical_catalog_schema import _canonical_grid_pair
+                    reference_id = _canonical_grid_pair(
+                        g_zarr.attrs['grid_id'], reference_id, mgrs_tile_id, target_crs,
+                        list(master_transform), width, height,
                     )
+                    if reference_id is None:
+                        raise RuntimeError(
+                            "Static grid_id does not match its dynamic reference; "
+                            "refusing to write a misregistered product."
+                        )
+                g_zarr.attrs['reference_grid_id'] = reference_id
         else:
             g_zarr.attrs['grid_source'] = 'mgrs_tile'
 
