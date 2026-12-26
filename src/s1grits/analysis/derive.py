@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from importlib.util import find_spec
 import json
 from pathlib import Path
 
@@ -87,7 +88,9 @@ def derive_cube(catalog_root, item_id, output_root, *, start, end, features=('ra
     if temporal and any(f'{prefix}_{kind}_mask' in group for prefix in ('VV', 'VH')
                         for kind in ('observed', 'interpolated')):
         raise ValueError('Select the pre-interpolation parent to recompute gaps; filled values are not new observations')
-    with resolver.open(parent, chunks={'time': 1, 'y': chunk_size, 'x': chunk_size}) as dataset:
+    # Non-view derivatives already select bounded windows before loading values.
+    chunks = {'time': 1, 'y': chunk_size, 'x': chunk_size} if find_spec('dask') else None
+    with resolver.open(parent, chunks=chunks) as dataset:
         record = _derive_store(dataset, group, parent, path, destination, start, end,
                                features, spatial_filter, monthly, window, chunk_size, temporal)
     if destination.is_relative_to(root):

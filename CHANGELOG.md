@@ -51,6 +51,8 @@ or the [4.0.0 upgrade notes](docs/migration_v4.md).
   once, streaming its checksum.
 
 ### Inspection, mosaics and maintenance
+- The local monthly derivation tutorial works with the base installation.
+  Virtual views still require the optional Dask dependency.
 - Catalog and tile inspection use the dates of dynamic Catalog records.
   Static entries remain in the inventory. Inspect the Zarr time axis for
   dates inside a multi-date store.
