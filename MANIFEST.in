@@ -5,6 +5,11 @@ include tools/release_check.py
 include tools/create_demo_cube.py
 include tools/export_agent_skills.py
 recursive-include agents/skills *.md *.json
+include scripts/audit_static_quality_ml.py
+include scripts/validate_static_batch.py
+include config/s1grits_scenes.yaml
+include config/s1grits_products.yaml
+include config/provenance_monthly.example.yaml
 include config/spatial_points.example.yaml
 include config/spatial_regions.example.yaml
 # Keep local plans and document archives out of source distributions.
@@ -12,9 +17,14 @@ prune docs/_work
 include tests/README.md
 prune tooling
 include assets/workflow.png
+include assets/logo/logo.png
+include assets/logo/logo-dark.png
 prune manuscript_analysis_scripts
 prune manuscript_review
 prune Latex
+prune paper_review
+prune paper_latex
 
 # Paper reproduction code is delivered through GitHub and Zenodo.
 prune manuscript_analysis_review1
+prune paper_reproduction

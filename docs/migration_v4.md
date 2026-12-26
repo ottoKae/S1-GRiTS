@@ -2,7 +2,7 @@
 
 ## 4.0.0 → 4.1.0
 
-Use the [4.1.0 source checkout](installation.md) until publication. Existing YAML
+Follow the [4.1.0 installation guide](installation.md). Existing YAML
 files remain valid. The default interior NoData fraction limit changed from
 `0.005` to `0.10`. Set `processing.interior_hole_max_frac: 0.005` explicitly
 to reproduce the previous implicit screening. Installing the update leaves all stores and
@@ -28,7 +28,7 @@ the existing array in this case. Check its production log before relying on it.
 
 ### 从 4.0.0 升级后有哪些变化
 
-4.1.0 发布前请从[对应源码](installation.md)安装。沿用已有 YAML、默认 FIRST 选源和原有产品目录。
+请按[安装指南](installation.md)安装 4.1.0。沿用已有 YAML、默认 FIRST 选源和原有产品目录。
 内部空洞比例的缺省上限由 `0.005` 调整为 `0.10`，可能改变通过质控的过境。
 复现原缺省筛选时，请显式设置 `processing.interior_hole_max_frac: 0.005`。
 命令按[八类任务](entry_points.md#tasks)整理，脚本路径不变。

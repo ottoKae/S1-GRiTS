@@ -5,10 +5,8 @@
 Install S1-GRiTS, create a configuration, and validate it before a first run.
 For an existing Cube, start with the [small local tutorial](getting_started_existing_cube_ZH.md).
 
-This checkout contains **4.1.0 (unreleased)**. To use it, start in this
-checkout with Python 3.12 and run `python -m pip install -e .` or
-`python -m pip install -e ".[web]"`. Check `python -m s1grits --version`.
-The published package and tag examples below still point to **4.0.0**.
+Install **4.1.0** from PyPI or the matching Git tag using Python 3.12.
+Run `python -m s1grits --version` to confirm the active version.
 See [migration and compatibility](migration_v4.md) for upgrade notes.
 
 ### Prerequisites
@@ -34,17 +32,17 @@ conda activate s1grits
 conda install -c conda-forge rasterio geopandas rioxarray pyproj shapely
 
 # 3. Install s1grits from PyPI, including the optional web interface
-pip install "s1grits[web]==4.0.0"
+pip install "s1grits[web]==4.1.0"
 ```
 
-The base-only form (`pip install s1grits==4.0.0`) remains valid for headless CLI and
+The base-only form (`pip install s1grits==4.1.0`) remains valid for headless CLI and
 Python API users. Use the `web` extra when `s1grits serve` is required.
 
 #### Option B: Install from source (developers)
 
 ```bash
-# For the published 4.0.0 release only. Skip these two lines for a 4.1.0 checkout.
-git clone --branch v4.0.0 --single-branch https://github.com/ottoKae/S1-GRiTS.git
+# Skip the clone if you already have the 4.1.0 checkout.
+git clone --branch v4.1.0 --single-branch https://github.com/ottoKae/S1-GRiTS.git
 cd S1-GRiTS
 
 # Create conda environment
@@ -90,12 +88,12 @@ jupyter lab
 #### Existing Chinese web interface
 
 ```bash
-pip install "s1grits[web]==4.0.0"
+pip install "s1grits[web]==4.1.0"
 mkdir s1grits-output
 s1grits serve --root s1grits-output --port 5556  # see docs/webapp.md
 ```
 
-V4.0.0 includes the Chinese Web interface for production and Catalog browsing.
+V4.1.0 includes the Chinese Web interface for production and Catalog browsing.
 Use CLI/Python for the optional V4 analysis tools. See the [Web guide](webapp.md).
 
 #### Install all extras

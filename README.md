@@ -13,7 +13,7 @@
 <p align="center"><strong>English</strong> | <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.1.0-orange" alt="Version 4.1.0"></a>
+  <a href="https://github.com/ottoKae/S1-GRiTS/releases/tag/v4.1.0"><img src="https://img.shields.io/badge/version-4.1.0-orange" alt="Version 4.1.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20NC-green" alt="License: PolyForm Noncommercial"></a>
 </p>
 <p align="center">
@@ -34,7 +34,7 @@ S1-GRiTS reads public OPERA RTC-S1 data from ASF, keeps orbit tracks and process
 
 Changes in Sentinel-1 time series reflect surface dynamics, acquisition conditions, and how observations are organized. Backscatter offsets between tracks can recur across years. Even within a single track, how overlapping bursts are selected or combined can alter the time series at a given pixel. Retaining acquisition identifiers and the original observations allows users to identify, quantify, and trace these effects and to reconstruct time series for their research questions.
 
-> **V4.1.0 · unreleased** — Incremental updates preserve separate tracks in both Catalogs. Failed downloads now reach the job summary and exit code when retries are exhausted. Static layers can be rebuilt when only the COGs exist. See the [changes since 4.0.0](CHANGELOG.md), [commands by task](docs/entry_points.md#tasks) and [upgrade guide](docs/migration_v4.md).
+> **V4.1.0** — Incremental updates preserve separate tracks in both Catalogs. Failed downloads now reach the job summary and exit code when retries are exhausted. Static layers can be rebuilt when only the COGs exist. See the [changes since 4.0.0](CHANGELOG.md), [commands by task](docs/entry_points.md#tasks) and [upgrade guide](docs/migration_v4.md).
 
 ## Core features
 

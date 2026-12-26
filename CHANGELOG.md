@@ -5,7 +5,7 @@ versions follow the tags on this repository. Entries before this file was
 introduced are summarised from the merged pull requests; see `git log` for
 the full history.
 
-## 4.1.0 — Unreleased
+## 4.1.0 — 2026-12-27
 
 This update improves recovery after interrupted production and preserves
 track identity during incremental writes. Start with the [task index](docs/entry_points.md#tasks)
@@ -21,8 +21,9 @@ or the [4.0.0 upgrade notes](docs/migration_v4.md).
   keeps its original burst count after an incomplete download. Resuming a FIRST
   scene with a different recorded source list stops before relabeling existing pixels.
 - Newly created Zarr stores and catalog records use the same grid ID.
-  Existing stores retain their IDs. Static builds and read-only scene inventories recognize legacy IDs
-  only when they match the same grid.
+  Existing stores retain their IDs. Static builds, Catalog validation and
+  read-only scene inventories recognize legacy IDs only when they match
+  the same grid.
 - Scene queries retry incomplete ASF responses. A failed date range now fails
   the tile before downloads begin. A failed empty provenance plan is queried
   again on restart. Separate month selections exclude intervening months and
