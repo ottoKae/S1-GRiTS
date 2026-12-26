@@ -12,6 +12,8 @@ from s1grits.logger_config import get_logger
 
 logger = get_logger(__name__)
 
+DEFAULT_INTERIOR_HOLE_MAX_FRAC = 0.10
+
 def _burst_coverage_status(loaded: int, expected: int, date_label: str, dt_str: str):
     """Assess per-acquisition burst coverage.
 

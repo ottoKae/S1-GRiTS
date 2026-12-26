@@ -1,10 +1,10 @@
 # Entry points and support / 使用入口与支持范围
 
-This page describes the V4.0.0 interfaces.
+This page describes the V4.1.0 interfaces.
 Check `python -m s1grits --version`, `s1grits.__file__` and the relevant command's
 `--help` in your environment. All entries use the same computational implementation.
 
-本文对应 V4.0.0。先核对版本、实际导入位置和命令
+本文对应 V4.1.0。先核对版本、实际导入位置和命令
 帮助。CLI／Python 执行计算；Agent 根据通用 skill 选择输入、调用已有命令并检查结果。
 中文 Web 提供生产配置和目录浏览；分析工具通过 CLI／Python 调用。
 **YAML 保存生产配置，skill 帮助 Agent 执行对应操作。**
@@ -32,6 +32,45 @@ GDAL are described in their own guides.
 没有 Agent 也能使用全部 CLI／Python 功能。通过 Resolver 可以直接读取虚拟产品；
 实体专用分析需要先明确物化，再启动分析。普通读取不会自动重建或下载 Cube。
 旧 Web 不承诺支持新实例、group 或虚拟产品表示。
+
+<a id="tasks"></a>
+
+## Find a command by task / 按任务选择命令
+
+Prefix each entry with `python -m s1grits`. See the [CLI examples](cli.md)
+for arguments and the [call map](call_flow.md) for implementation details.
+每个命令前加 `python -m s1grits`，参数以相应子命令的 `--help` 为准。
+
+| Task / 任务 | Commands / 命令 | Inputs and effects / 输入与影响 |
+| --- | --- | --- |
+| Configure / 初始化与检查 | `init`, `doctor` | Create YAML or check the environment. With a config, `doctor` probes write access / 指定配置后会探测输出和已启用缓存目录的写入权限 |
+| Produce / 逐景与月度生产 | `process_scenes` | RTC + YAML → per-track scenes or smonthly, Catalog and configured provenance / 按配置下载、写入或续跑 |
+| Static layers / 静态图层 | `static ensure` | Use a catalogued dynamic grid to build missing layers / 按动态参考网格补建，可能联网 |
+| Catalog / 目录与查询 | `catalog inspect`, `catalog validate`, `catalog doctor`, `tile inspect`, `catalog register`, `catalog resync` | The first four read metadata. Registration and resync write metadata / 前四项只读，登记和重建会写目录。`catalog resync --no-stac` deletes existing STAC output / 会删除已有 STAC 目录及条目 |
+| Spatial access / 空间提取 | `grid build`, `grid query`, `points extract`, `regions export` | Build or query an index, export points or regions / 创建或查询空间索引，导出点或区域 |
+| Derive and combine / 派生、视图与镶嵌 | `derive_cube`, `view create`, `view multitrack`, `view materialize`, `mosaic`, `mosaic_scenes`, `mosaic_grid` | Save a child product, virtual definition or explicit mosaic / 视图依赖父数据，物化写出新实体。Views require `[views]`, mosaics require GDAL |
+| Time series / 时序分析 | `analyze_segments`, `analyze_segments_batch`, `analyze_cusum` | Selected Cube → analysis outputs and receipts / 指定产品和范围，按所选算法安装相应后端 |
+| Operate / 运维与服务 | `cache prune`, `serve` | Preview deletions with `--dry-run`. Web requires `[web]` / 清理会删除缓存，可先预览。服务启动本地 Web |
+
+**Choose the level of combination / 区分操作层次**
+
+- `process_scenes` controls within-pass burst selection and direct monthly production
+  from RTC. `derive_cube --monthly` starts from existing single-track scenes.
+  前者从 RTC 生产，后者由已有单轨逐景产品派生月产品。
+- [`view multitrack`](multitrack_monthly.md) combines single-track monthly products
+  sharing the tile, direction, grid, processing signature and aggregation intervals
+  for shared months. 多轨月视图要求同瓦片、同方向、同格网、同处理签名，共同月份统计区间一致。
+- `mosaic` uses monthly COGs, `mosaic_scenes` uses scene COGs by UTC day,
+  and `mosaic_grid` joins selected neighbouring items. Select specific tracks
+  and variants via `CubeResolver`. 旧版 `load_zarr_dataset` 读取首个匹配项，
+  需要区分轨道或变体时请明确选择记录。
+
+**Separate module commands / 独立模块入口**
+
+| Module | Operations | Scope / 用途 |
+| --- | --- | --- |
+| `python -m s1grits.opera_spatial` | `plan`, `update`, `repair` | OPERA spatial products / 规划、更新、修复，可能联网并写入产品 |
+| `python -m s1grits.provenance` | `build`, `attach`, `verify` | Provenance records / 生成、附加或核验来源记录 |
 
 ## Quick invocation and explicit contracts / 快速调用与明确接口
 
@@ -139,13 +178,22 @@ for a delivered Cube and [runtime call paths](call_flow.md) for how the interfac
 | --- | --- |
 | `src/s1grits/` | Installed runtime code, CLI and packaged Web assets / 正式运行代码与打包资源 |
 | `src/s1grits/data/` | Bundled lookup tables required by the package / 程序必需查找表，不是研究数据目录 |
-| `tests/`, `benchmarks/` | Tracked regression tests and benchmark helpers, including helpers used by tests / 可复用验证代码，不能整体忽略 |
+| `tests/` | Regression tests and fixtures / 回归测试与夹具 |
+| `benchmarks/` | Performance measurements and shared test helpers / 耗时测量及测试复用的辅助代码 |
 | `config/` | Public example configurations / 可公开模板；实际运行配置与输出、日志共同保留 |
 | `docs/` | Public usage, API and maintenance guides / 使用、接口和维护说明 |
-| `scripts/`, `tools/` | Standalone audit/maintenance utilities and development/release helpers / 辅助入口，不由运行包导入 |
+| `scripts/` | Public static audits in `validate_static_batch.py` and `audit_static_quality_ml.py` / 月产品配套检查及静态质量抽查 |
+| `tools/` | Demo creation, skill export and release checks / 本地示例、发布副本生成与版本检查 |
+| `manuscript_analysis_review1/` | Frozen research snapshot in the Git checkout / R1 研究快照，独立于运行包与源分发包 |
 | `agents/skills/` | Generated Cube/analysis skill exports and the public handoff reference / 通用 skills 的生成发布副本与交接说明；维护规范源保持唯一 |
 | `notebooks/`, `assets/` | Tutorials and referenced illustrations / 教程与文档引用素材 |
 | `.github/` | CI and release workflows / 持续集成及发布流程 |
+
+For historical analyses, use the **Git checkout** and the
+[R1 reproduction guide](../manuscript_analysis_review1/docs/PAPER_REPRODUCTION.md).
+The snapshot lacks `q1_loyo_display` and `burst_archive_inventory`.
+`write_q1_burst_fusion_results.py` also references a private manuscript path.
+These steps require external inputs. R1 清单校验只确认文件内容，不能证明这些入口已独立跑通。
 
 `docs/_work/`, `tooling/`, `.test-tmp/`, local environments and Web job
 ledgers stay outside Git. Keep disposable data in a dedicated test run directory;

@@ -191,3 +191,29 @@ def test_large_virtual_extent(tmp_path):
     for dependency in (tmp_path/'large.vrt.sources').glob('*.vrt'):
         with rasterio.open(dependency) as src:
             assert src.width <= 4 and src.height <= 4
+
+
+@pytest.mark.parametrize('format,crs', [('vrt', 'EPSG:32717'), ('cog', 'EPSG:4326')])
+def test_scene_mosaic_cli(tmp_path, format, crs):
+    root = tmp_path / 'cube'
+    records, paths = cube(root)
+    for row in records:
+        row.update(product_type='scenes', datetime='2026-01-01T23:59:53Z')
+    records[0]['cog_path'] = paths[0].relative_to(root).as_posix()
+    records.append(dict(records[0], datetime='2026-01-01T12:00:00Z', cog_path=None))
+    if format == 'vrt':
+        for row in records:
+            row['mgrs_tile_id'] = row.pop('tile_id')
+            row['output_type'] = row.pop('product_type')
+        (root / '17MQU').rename(root / '17MQU_ASCENDING')
+    pd.DataFrame(records).to_parquet(root / 'catalog.parquet')
+    proc = subprocess.run([sys.executable, '-m', 's1grits', 'mosaic_scenes',
+        '--output-dir', str(root), '--output', str(tmp_path), '--format', format,
+        '--direction', 'ASCENDING', '--date', '2026-01-01'], capture_output=True, text=True)
+    assert proc.returncode == 0 and '1 written, 1 skipped' in proc.stdout, proc.stdout + proc.stderr
+    suffix = 'tif' if format == 'cog' else 'vrt'
+    with rasterio.open(tmp_path / f'ASCENDING_20260101T235900.{suffix}') as src:
+        assert src.crs == crs and src.count == 2
+        expected = transform_bounds('EPSG:32717', crs, 600000, 9899880, 600180, 9900000)
+        np.testing.assert_allclose(src.bounds, expected, rtol=0, atol=max(src.res))
+        assert src.read(1)[0, [0, -1]].tolist() == pytest.approx([10, 100])

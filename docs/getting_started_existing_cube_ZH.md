@@ -2,7 +2,7 @@
 
 这条路线使用本地 Cube 生成独立的月度产品和 Ratio／RVI，不需要下载 burst、配置 GEE 或使用 Agent。计算调用现有 `derive_cube`；原 Cube 保持只读。
 
-本文使用 V4.0.0 源码中的 `tools/create_demo_cube.py`。按[安装说明](installation.md)获取 v4.0.0 源码并准备 Python 3.12 环境，在源码根目录安装并确认实际导入位置：
+本文使用源码中的 `tools/create_demo_cube.py`。按[安装说明](installation.md)准备 Python 3.12 环境，在所选版本的源码根目录安装并确认实际导入位置。验证 4.1.0 的改动时请使用对应的源码工作树。
 
 Windows／Conda 安装需先激活所创建的环境，使 PROJ／GDAL 能找到对应的数据目录。如果出现 `Valid PROJ data directory not found`，先检查环境激活和解释器路径，再运行教程。
 

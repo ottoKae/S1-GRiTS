@@ -103,6 +103,40 @@ def test_disabled_or_missing_cache_returns_none(tmp_path):
     assert lazy_burst.maybe_lazy("http://x/not-cached.tif", prof) is None
 
 
+def test_windowed_read_validates_once_and_recovers_corrupt_cache(tmp_path, monkeypatch):
+    from s1grits import asf_io
+
+    src = tmp_path / "src.tif"
+    expected = _arr(3)
+    _write_tif(src, expected)
+    data = src.read_bytes()
+    url = "https://example.invalid/burst.tif"
+    burst_cache.configure(tmp_path / "cache")
+    lazy_burst.configure(True)
+    calls = []
+
+    def download(*args, **kwargs):
+        calls.append(url)
+        burst_cache.put(url, data)
+        return data
+
+    monkeypatch.setattr(asf_io, "_download_to_bytes", download)
+    cold, profile, error = asf_io.read_one_asf(url)
+    assert error is None and isinstance(cold, lazy_burst.LazyBurstArray)
+    with mock.patch.object(burst_cache, "path_for", wraps=burst_cache.path_for) as lookup:
+        hot, actual, error = asf_io.read_one_asf(url)
+        lookup.assert_called_once_with(url)
+    assert calls == [url] and error is None
+    assert isinstance(hot, lazy_burst.LazyBurstArray)
+    assert (actual["transform"], actual["crs"]) == (profile["transform"], profile["crs"])
+    np.testing.assert_array_equal(hot[:8, :15], expected[:8, :15])
+
+    Path(hot.path).write_bytes(b"damaged")
+    repaired, _, error = asf_io.read_one_asf(url)
+    assert calls == [url, url] and error is None
+    np.testing.assert_array_equal(repaired[:, :], expected)
+
+
 def test_maybe_lazy_reads_from_cached_geotiff(tmp_path):
     a = _arr(4)
     cache_dir = tmp_path / "cache"

@@ -1,6 +1,6 @@
 {
   "generated": true,
-  "s1grits_version": "4.0.0",
+  "s1grits_version": "4.1.0",
   "canonical_source": ".agents/skills",
   "files": {
     "s1grits-cube/SKILL.md": {

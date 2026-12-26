@@ -13,7 +13,7 @@
 <p align="center"><a href="README.md">English</a> | <strong>简体中文</strong></p>
 <p align="center">
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12"></a>
-  <a href="https://github.com/ottoKae/S1-GRiTS/releases/tag/v4.0.0"><img src="https://img.shields.io/badge/version-4.0.0-orange" alt="Version 4.0.0"></a>
+  <a href="https://github.com/ottoKae/S1-GRiTS/releases/tag/v4.1.0"><img src="https://img.shields.io/badge/version-4.1.0-orange" alt="Version 4.1.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20NC-green" alt="License: PolyForm Noncommercial"></a>
 </p>
 <p align="center">
@@ -34,7 +34,7 @@ S1-GRiTS 读取 ASF 公开提供的 OPERA RTC-S1 数据，区分轨道与处理�
 
 Sentinel-1 时间序列表达的变化既受地表动态影响，也受观测获取条件及数据组织方式影响。不同轨道之间存在可重复的后向散射偏移，同一轨道内部的来源选择与融合也会改变像元时间序列。保留获取身份和原始观测，使这些影响能够被识别、量化和追查，并允许用户根据研究目标重新构建时间序列。
 
-> 当前文档对应 **V4.0.0**。安装已发布版本见[安装指南](docs/installation.md)，从 V3 升级见[迁移说明](docs/migration_v4.md)。
+> **V4.1.0**　增量更新后，瓦片和全局目录都保留同方向的不同轨道。下载重试耗尽后，任务摘要和退出码会报告失败。已有静态 COG 时也可补建缺失的 Zarr。查看[相对 4.0.0 的更新](CHANGELOG.md)、[按任务查找命令](docs/entry_points.md#tasks)和[升级说明](docs/migration_v4.md)。
 
 ## 核心特性
 
@@ -56,12 +56,11 @@ Sentinel-1 时间序列表达的变化既受地表动态影响，也受观测获
 
 ### 1. 安装
 
-在 **Python 3.12** 环境中执行：
+在 **4.1.0 源码根目录**使用 Python 3.12 执行以下命令。获取已发布的软件包或带版本标签的源码见[安装指南](docs/installation.md)。
 
 ```sh
-git clone --branch v4.0.0 --single-branch https://github.com/ottoKae/S1-GRiTS.git
-cd S1-GRiTS
 python -m pip install -e .
+python -m s1grits --version
 ```
 
 Windows、Linux 和 macOS 的环境准备方法见[安装指南](docs/installation.md)。

@@ -285,19 +285,20 @@ def read_one_asf(url: str, retry_timeout_seconds: float = 600.0):
     """
     fname = url.split("/")[-1]
     try:
-        # Ensures the bytes are on disk when the burst cache is enabled (put),
-        # so the lazy path below can window-read the cached GeoTIFF directly.
+        from s1grits import burst_cache, lazy_burst
+        if lazy_burst.is_enabled():
+            # A verified path suffices for both metadata and window reads.
+            path = burst_cache.path_for(url)
+            if path is not None:
+                with rasterio.Env(**rasterio_env_kwargs()), rasterio.open(path) as ds:
+                    return lazy_burst.LazyBurstArray(path, 1, ds.shape, ds.nodata), ds.profile, None
+
         data = _download_to_bytes(url, retry_timeout_seconds=retry_timeout_seconds)
         with rasterio.Env(**rasterio_env_kwargs()):
             with MemoryFile(data, filename=fname) as memfile:
                 with memfile.open() as ds:
                     prof = ds.profile
-                    # Phase 3.2 (opt-in, memory.windowed_burst_reads): when the
-                    # burst is on disk in the cache, hand back a lazy window
-                    # reader instead of decoding the whole band — no full-array
-                    # transient, no .npy spill copy, block reads fault in only
-                    # the rows they touch. Byte-identical values.
-                    from s1grits import lazy_burst
+                    # A fresh download can now be available in the cache.
                     _lazy = lazy_burst.maybe_lazy(url, prof)
                     if _lazy is not None:
                         return _lazy, prof, None

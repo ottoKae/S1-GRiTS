@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from warnings import warn
 
 import asf_search as asf
@@ -168,6 +168,12 @@ def _chunk_list(items: list, n_chunks: int) -> list[list]:
     return [items[i:i + size] for i in range(0, len(items), size)]
 
 
+def _check_search_complete(results) -> None:
+    # ASF can return partial records without raising. Converting to list loses the flag.
+    if results is None or not getattr(results, 'searchComplete', True):
+        raise RuntimeError('Incomplete ASF search result')
+
+
 def _geo_search_bursts(
     burst_ids: list[str],
     start_acq_dt_obj,
@@ -183,24 +189,22 @@ def _geo_search_bursts(
     Parallelism only overlaps the network round-trips.  ``query_workers <= 1``
     keeps the original single call.
     """
-    if query_workers <= 1 or len(burst_ids) <= 1:
-        return list(asf.geo_search(
-            operaBurstID=burst_ids,
-            processingLevel='RTC',
-            start=start_acq_dt_obj,
-            end=stop_acq_dt_obj,
-        ))
-    chunks = _chunk_list(burst_ids, query_workers)
-    from concurrent.futures import ThreadPoolExecutor
-
     def _one(chunk):
-        return list(asf.geo_search(
+        results = asf.geo_search(
             operaBurstID=chunk,
             processingLevel='RTC',
             start=start_acq_dt_obj,
             end=stop_acq_dt_obj,
-        ))
+        )
+        _check_search_complete(results)
+        return list(results)
 
+    if query_workers <= 1 or len(burst_ids) <= 1:
+        return _one(burst_ids)
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    chunks = _chunk_list(burst_ids, query_workers)
     resp: list = []
     with ThreadPoolExecutor(max_workers=len(chunks)) as ex:
         for part in ex.map(_one, chunks):   # ex.map preserves chunk order
@@ -223,6 +227,9 @@ def get_rtc_s1_ts_metadata_by_burst_ids(
 
     If dual polarized data is mixed (that is there are HH+HV and VV+VH), will raise an error.
 
+    YYYY-MM-DD strings include the entire UTC day. Explicit timestamps retain
+    their supplied time of day.
+
     ``query_workers`` > 1 splits the burst-ID list into that many chunks and
     issues the CMR searches concurrently.  The merged result is identical to the
     serial single-call result (bursts are independent; the downstream dedup and
@@ -241,8 +248,12 @@ def get_rtc_s1_ts_metadata_by_burst_ids(
     if start_acq_dt is not None:
         start_acq_dt_obj = pd.to_datetime(start_acq_dt, utc=True).to_pydatetime()
 
+    date_only_stop = False
     if stop_acq_dt is not None:
         stop_acq_dt_obj = pd.to_datetime(stop_acq_dt, utc=True).to_pydatetime()
+        date_only_stop = isinstance(stop_acq_dt, str) and stop_acq_dt == stop_acq_dt_obj.date().isoformat()
+        if date_only_stop:
+            stop_acq_dt_obj += timedelta(days=1)
 
     # Make sure JPL syntax is transformed to asf syntax
     burst_ids = [burst_id.upper().replace('-', '_') for burst_id in burst_ids]
@@ -256,7 +267,7 @@ def get_rtc_s1_ts_metadata_by_burst_ids(
     properties_f = [
         {
             'opera_id': p['sceneName'],
-            'acq_dt': pd.to_datetime(p['startTime']),
+            'acq_dt': pd.to_datetime(p['startTime'], utc=True),
             'track_number': p['pathNumber'],
             'polarizations': format_polarization(p['polarization']),
             'all_urls': [p['url']] + p['additionalUrls'],
@@ -265,6 +276,13 @@ def get_rtc_s1_ts_metadata_by_burst_ids(
     ]
 
     df_rtc = gpd.GeoDataFrame(properties_f, geometry=geometry, crs=CRS.from_epsg(4326))
+    # CMR may also return granules intersecting the boundaries of the requested days.
+    if isinstance(start_acq_dt, str) and start_acq_dt == start_acq_dt_obj.date().isoformat():
+        df_rtc = df_rtc.loc[df_rtc.acq_dt >= start_acq_dt_obj]
+    if date_only_stop:
+        df_rtc = df_rtc.loc[df_rtc.acq_dt < stop_acq_dt_obj]
+    if df_rtc.empty:
+        return gpd.GeoDataFrame(columns=rtc_s1_resp_schema.columns.keys())
     # Extract the burst_id from the opera_id
     df_rtc['jpl_burst_id'] = df_rtc['opera_id'].map(lambda bid: bid.split('_')[3])
 
@@ -396,7 +414,7 @@ def query_rtc_static_metadata_by_burst_ids(
             Both underscore and hyphen formats are accepted and normalised.
         batch_size: Number of burst IDs per ASF query (default 50).
         max_results: Maximum results per batch query.
-        max_query_retries: Max retries per batch on transient failures (default 5).
+        max_query_retries: Maximum attempts per batch, including the first (default 5).
         query_retry_base_delay: Base delay in seconds before first retry,
             doubled each attempt with jitter (default 2.0).
 
@@ -414,6 +432,7 @@ def query_rtc_static_metadata_by_burst_ids(
 
     # Normalise burst IDs to ASF format (uppercase, underscores)
     normalised = [bid.upper().replace('-', '_') for bid in burst_ids]
+    max_query_retries = max(1, max_query_retries)
 
     all_records: list[dict] = []
 
@@ -424,7 +443,6 @@ def query_rtc_static_metadata_by_burst_ids(
         logging.debug("[Static] Querying RTC-STATIC batch %d/%d: %d burst IDs",
                       batch_num, total_batches, len(batch))
 
-        results = None
         for attempt in range(1, max_query_retries + 1):
             try:
                 results = asf.search(
@@ -432,7 +450,8 @@ def query_rtc_static_metadata_by_burst_ids(
                     processingLevel='RTC-STATIC',
                     maxResults=max_results,
                 )
-                break  # success
+                _check_search_complete(results)
+                break
             except Exception as e:
                 if attempt < max_query_retries:
                     delay = query_retry_base_delay * (2 ** (attempt - 1))
@@ -446,13 +465,10 @@ def query_rtc_static_metadata_by_burst_ids(
                     )
                     _time.sleep(wait)
                 else:
-                    logging.warning(
-                        "[Static] RTC-STATIC batch %d/%d failed after %d attempts: %s",
-                        batch_num, total_batches, max_query_retries, e,
-                    )
-
-        if results is None:
-            results = []
+                    raise RuntimeError(
+                        f"RTC-STATIC batch {batch_num}/{total_batches} failed "
+                        f"after {max_query_retries} attempts: {e}"
+                    ) from e
 
         for r in results:
             p = r.properties
@@ -632,11 +648,6 @@ def get_rtc_s1_ts_metadata_from_mgrs_tiles(
     ``query_workers`` > 1 parallelizes the CMR burst searches (identical
     result set; see get_rtc_s1_ts_metadata_by_burst_ids).
     """
-    if isinstance(start_acq_dt, str):
-        start_acq_dt = datetime.strptime(start_acq_dt, '%Y-%m-%d')
-    if isinstance(stop_acq_dt, str):
-        stop_acq_dt = datetime.strptime(stop_acq_dt, '%Y-%m-%d')
-
     burst_ids = get_burst_ids_in_mgrs_tiles(mgrs_tile_ids, track_numbers=track_numbers)
     df_rtc_ts = get_rtc_s1_ts_metadata_by_burst_ids(
         burst_ids, start_acq_dt=start_acq_dt, stop_acq_dt=stop_acq_dt,

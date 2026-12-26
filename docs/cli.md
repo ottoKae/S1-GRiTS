@@ -4,7 +4,7 @@
 
 Use `s1grits <command> --help` for the parameters supported by your installation. The same commands are available as `python -m s1grits <command>`.
 
-For a local synthetic Cube walkthrough, see the [existing-Cube quickstart (中文)](getting_started_existing_cube_ZH.md). It uses the V4.0.0 CLI without downloads or cloud services.
+For a local synthetic Cube walkthrough, see the [existing-Cube quickstart (中文)](getting_started_existing_cube_ZH.md). It uses the V4.1.0 CLI without downloads or cloud services.
 
 ### Command Overview
 
@@ -18,7 +18,7 @@ For a local synthetic Cube walkthrough, see the [existing-Cube quickstart (中�
 | `s1grits catalog doctor` | Check catalog/STAC/Zarr consistency (`--strict` to fail on warnings) | All |
 | `s1grits catalog validate` | Basic Catalog field/date checks; use `catalog doctor` for asset consistency | All |
 | `s1grits catalog inspect` | Catalog coverage summary | All |
-| `s1grits tile inspect` | Single-tile temporal completeness | All |
+| `s1grits tile inspect` | Catalog record months and gaps for one tile | All |
 | `s1grits mosaic` | Legacy multi-tile monthly mosaic | Monthly |
 | `s1grits mosaic_scenes` | Legacy multi-tile per-scene mosaic | Scenes |
 | `s1grits mosaic_grid` | [Explicit input selection and target-grid mosaicking](grid_mosaic.md) | Spatial |
@@ -178,7 +178,7 @@ check of every image pixel.
 
 #### Inspect Global Coverage
 
-Show the dates and coverage represented by Catalog records. A record can reference a whole Zarr store; inspect its internal time axis and masks when checking pixel-level coverage.
+Both inspection commands count distinct UTC months in dynamic Catalog record dates. Static records count toward the inventory only. Groups without dated observations show `N/A`. A single record may reference a multi-month Zarr asset. The commands do not open its time axis or check pixel validity.
 
 ```bash
 s1grits catalog inspect --output-dir ./output
@@ -196,9 +196,9 @@ Tile       Direction    Months  Expected  Missing  Complete  Range
 **Columns:**
 - **Tile:** MGRS tile identifier
 - **Direction:** ASCENDING or DESCENDING
-- **Months:** Number of months with data
-- **Expected:** Expected months based on date range
-- **Missing:** Count of missing months
+- **Months:** Distinct record months
+- **Expected:** Months from the earliest through the latest dated record
+- **Missing:** Months without records in this range
 - **Complete:** Completeness percentage
 - **Range:** Temporal extent
 
@@ -206,7 +206,7 @@ Tile       Direction    Months  Expected  Missing  Complete  Range
 
 ### Single-Tile Inspection
 
-Show temporal completeness and missing months for a single MGRS tile.
+Show Catalog record coverage and missing months for a single MGRS tile.
 
 ```bash
 # Show all directions for tile
@@ -220,23 +220,22 @@ s1grits tile inspect --tile 50RKV --direction DESCENDING --output-dir ./output
 **Example output (with `--direction ASCENDING`):**
 
 ```text
------------------------------------------------------------- Tile: 50RKV  |  ASCENDING ------------------------------------------------------------
+Tile: 50RKV
+Catalog record dates only. Asset time coverage is unknown without reading the time axis.
 
 ASCENDING
+  Records:         22
   Present months:  22
   Expected months: 24
   Date range:      2024-01 ~ 2025-12
   Completeness:    91.7%
 
   Missing months (2):
-    - 2024-03  (no source data)
-    - 2025-08  (COG exists but missing from catalog -- run resync)
+    - 2024-03
+    - 2025-08
 ```
 
-**Interpretation:**
-- **no source data:** No matching local COG was found; this does not establish whether ASF has source data
-- **COG exists but missing from catalog:** Run `catalog resync` to fix
-- **Zarr exists but no COG:** COG generation was disabled or failed
+Check the asset's time axis before interpreting a missing record month as a gap in observations.
 
 ---
 
@@ -289,35 +288,29 @@ COG: mosaic_2024-01_ASCENDING_EPSG4326.tif
 
 #### Scenes Mosaic
 
-Create multi-tile mosaic for a specific acquisition date.
+Create one mosaic per acquisition minute. Both `--date` and the range endpoints cover whole UTC days. Use `--output-dir` for the input Catalog root and `--output` for the destination directory.
 
 ```bash
 # Basic usage (all tiles for given date)
 s1grits mosaic_scenes --date 2024-01-15 --direction ASCENDING --output-dir ./output
 
-# Filter by MGRS prefix
-s1grits mosaic_scenes --date 2024-01-15 --direction ASCENDING --mgrs-prefix 50R
-
 # Date range (all scenes in range)
-s1grits mosaic_scenes --start-date 2024-01-01 --end-date 2024-01-31 --direction ASCENDING
+s1grits mosaic_scenes --output-dir ./output --start 2024-01-01 --end 2024-01-31 --direction ASCENDING
 
 # Output format
-s1grits mosaic_scenes --date 2024-01-15 --direction ASCENDING --format COG
+s1grits mosaic_scenes --output-dir ./output --date 2024-01-15 --direction ASCENDING --format cog
 
 # Specify output directory
-s1grits mosaic_scenes --date 2024-01-15 --direction ASCENDING --output ./results/scenes_mosaic/
+s1grits mosaic_scenes --output-dir ./output --date 2024-01-15 --direction ASCENDING --output ./results/scenes_mosaic/
 ```
 
 **Output naming:**
 ```
-mosaic_scenes_20240115_ASCENDING.vrt
-mosaic_scenes_20240115_ASCENDING.tif
+ASCENDING_20240115T120000.vrt
+ASCENDING_20240115T120000.tif
 ```
 
-**Key difference from monthly mosaic:**
-- Works with per-scene COG files (not monthly composites)
-- Date filtering instead of month filtering
-- Supports date ranges (multiple scenes)
+The default `vrt` uses scene COGs in their native CRS. Choose `--format cog` to reproject to `--crs` (default `EPSG:4326`). Missing COGs are reported. Groups with no usable inputs are skipped, and the command fails if it writes no groups. For multiple tracks or processing variants in one acquisition minute, select explicit items with [`mosaic_grid`](grid_mosaic.md).
 
 ---
 

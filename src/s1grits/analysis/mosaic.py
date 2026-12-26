@@ -1,10 +1,10 @@
 """
 Mosaic module for combining multiple MGRS tiles into a single image
 
-This module provides functionality to create virtual mosaics from monthly COG files
-across multiple MGRS tiles, with strict validation rules.
+Use scene_mosaic_groups and write_scene_mosaic for per-pass COGs,
+or create_grid_mosaic for explicit catalog items on a fixed output grid.
 
-Rules:
+Monthly mosaic rules:
 - Only tiles with the same flight direction can be mosaicked together
   (unless using "ALL" strategy which combines both directions)
 - Only tiles from the same month can be mosaicked together
@@ -33,6 +33,65 @@ except ImportError:
 from s1grits.logger_config import get_logger
 
 logger = get_logger(__name__)
+
+
+def scene_mosaic_groups(catalog_root, *, direction, date=None, start=None, end=None):
+    """Resolve per-pass scene COGs for inclusive UTC calendar days without opening rasters."""
+    import pandas as pd
+
+    root = Path(catalog_root).resolve()
+    catalog = pd.read_parquet(root / 'catalog.parquet')
+    product = 'product_type' if 'product_type' in catalog else 'output_type'
+    tile = 'tile_id' if 'tile_id' in catalog else 'mgrs_tile_id'
+    orbit = 'flight_direction' if 'flight_direction' in catalog else 'direction'
+    scenes = catalog[catalog[product] == 'scenes']
+    if 'status' in scenes:
+        scenes = scenes[scenes['status'] == 'complete']
+    if direction != 'ALL':
+        scenes = scenes[scenes[orbit].str.upper() == direction]
+    times = pd.to_datetime(scenes['datetime'], format='mixed', utc=True, errors='coerce')
+    if date:
+        start = end = date
+    if start:
+        times = times.where(times >= pd.Timestamp(start, tz='UTC'))
+    if end:
+        times = times.where(times < pd.Timestamp(end, tz='UTC') + pd.Timedelta(days=1))
+
+    groups = {}
+    for minute, rows in scenes.groupby(times.dt.floor('min')):
+        stamp = minute.strftime('%Y%m%dT%H%M%S')
+        for field in (orbit, 'track', 'processing_signature', 'product_variant'):
+            if field in rows and rows[field].nunique(dropna=False) > 1:
+                raise ValueError(f'Ambiguous {field} at {stamp}. Select explicit items with mosaic_grid.')
+        if rows[tile].duplicated().any():
+            raise ValueError(f'Multiple scenes for one tile at {stamp}. Select explicit items with mosaic_grid.')
+
+        files, missing = [], []
+        for row in rows.to_dict('records'):
+            asset = row.get('cog_path')
+            if pd.notna(asset) and asset:
+                bases = (root, root / row[tile], root / f'{row[tile]}_{row[orbit]}')
+                path = next((base / asset for base in bases if (base / asset).is_file()), None)
+                if path:
+                    files.append(str(path))
+                    continue
+            missing.append(row[tile])
+        groups[stamp] = files, missing
+    if not groups:
+        raise ValueError('No scenes match the filter criteria')
+    return groups
+
+
+def write_scene_mosaic(files, output, *, output_format, target_crs):
+    """Keep VRTs in the input CRS or warp the sources directly to the requested COG CRS."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if output_format == 'cog':
+        result = gdal.Warp(str(output), files, format='COG', dstSRS=target_crs, resampleAlg='bilinear')
+    else:
+        result = gdal.BuildVRT(str(output), files, strict=True)
+    if result is None:
+        raise RuntimeError(f'Failed to write scene mosaic {output}')
+    result.FlushCache()
 
 
 def plan_grid_mosaic(catalog_root, item_ids, output_file, *, target_crs,

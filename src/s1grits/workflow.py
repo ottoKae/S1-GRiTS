@@ -187,6 +187,9 @@ def query_rtc_metadata_for_tile(
 
     Returns:
         gpd.GeoDataFrame: Merged metadata
+
+    Raises:
+        RuntimeError: A requested time range failed after all query attempts.
     """
     roi_config = config.get('roi', {})
     polarization = roi_config.get('polarization', 'VV+VH')
@@ -196,7 +199,7 @@ def query_rtc_metadata_for_tile(
     # exponential backoff before giving up. All configurable under `query:`.
     query_cfg = config.get('query', {}) or {}
     cmr_timeout = int(query_cfg.get('cmr_timeout_seconds', 90))
-    max_retries = int(query_cfg.get('max_retries', 3))
+    max_retries = max(0, int(query_cfg.get('max_retries', 3)))
     backoff = float(query_cfg.get('retry_backoff_seconds', 5))
     # Parallelize the per-burst CMR subqueries (identical merged result set).
     # Default 1 = serial single call, unchanged behaviour.
@@ -212,7 +215,6 @@ def query_rtc_metadata_for_tile(
     for start_date, end_date in time_ranges:
         logger.info("  Querying %s ~ %s...", start_date, end_date)
 
-        df_chunk = None
         for _attempt in range(max_retries + 1):
             try:
                 df_chunk = get_rtc_s1_ts_metadata_from_mgrs_tiles(
@@ -234,13 +236,11 @@ def query_rtc_metadata_for_tile(
                     )
                     time.sleep(_wait)
                 else:
-                    logger.warning(
-                        "Query failed for %s (%s ~ %s) after %d attempts: %s",
-                        mgrs_tile_id, start_date, end_date, max_retries + 1, e,
-                    )
+                    raise RuntimeError(
+                        f"Query failed for {mgrs_tile_id} ({start_date} ~ {end_date}) "
+                        f"after {max_retries + 1} attempts: {e}"
+                    ) from e
 
-        if df_chunk is None:
-            continue
         if not df_chunk.empty:
             all_metadata.append(df_chunk)
             logger.info("    Found %d scenes", len(df_chunk))

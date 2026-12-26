@@ -12,6 +12,7 @@ import sys
 import subprocess
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -119,3 +120,47 @@ def _run_expect_error(argv):
         return exc.value.code, None
     finally:
         sys.argv = old
+
+
+@pytest.mark.parametrize('command', [['catalog', 'inspect'], ['tile', 'inspect', '--tile', '17MPU']])
+def test_static_catalog_has_no_temporal_coverage(tmp_path, capsys, command):
+    pd.DataFrame([dict(tile_id='17MPU', product_type='static', datetime=None)]).to_parquet(
+        tmp_path / 'catalog.parquet')
+    code, text = _run([*command, '--output-dir', str(tmp_path)], capsys)
+    assert code == 0 and 'N/A' in text
+    assert '100.0%' not in text and 'complete time series' not in text
+
+
+def test_tile_inspect_catalog_dates(tmp_path, capsys):
+    pd.DataFrame(dict(tile_id=['17MPU'] * 4, flight_direction=['ASCENDING'] * 3 + ['DESCENDING'],
+                      datetime=['2026-01-01', '2026-03-01', None, '2026-02-01'])).to_parquet(
+        tmp_path / 'catalog.parquet')
+    command = ['tile', 'inspect', '--output-dir', str(tmp_path), '--tile', '17MPU']
+    code, text = _run([*command, '--direction', 'ascending'], capsys)
+    assert code == 0 and '2026-02' in text and '66.7%' in text
+    assert 'DESCENDING' not in text and 'no source data' not in text
+
+
+@pytest.mark.parametrize('dates', [['--date', '2026-03-01'],
+                                   ['--start', '2026-03-01', '--end', '2026-03-01']])
+def test_scene_mosaic_day_and_no_usable_assets(tmp_path, capsys, dates):
+    rows = [dict(tile_id='17MPU', flight_direction='ASCENDING', product_type='scenes',
+                 datetime=t, cog_path='missing.tif') for t in [
+        '2026-02-28T23:59:59Z', '2026-03-01T00:00:00Z', '2026-03-01T12:00:33Z',
+        '2026-03-01T23:59:59Z', '2026-03-02T00:00:00Z']]
+    rows.append(dict(rows[0], product_type='smonthly', datetime='2026-03-01T08:00:00Z'))
+    pd.DataFrame(rows, index=[0] * len(rows)).to_parquet(tmp_path / 'catalog.parquet')
+    code, text = _run(['mosaic_scenes', '--output-dir', str(tmp_path), '--output', str(tmp_path / 'out'),
+                       '--direction', 'ASCENDING', *dates], capsys)
+    assert code != 0 and '0 written, 3 skipped' in text
+    assert all('20260301T' + time in text for time in ['000000', '120000', '235900'])
+
+
+@pytest.mark.parametrize('field,value', [('processing_signature', 'p_other'), ('track', 120)])
+def test_scene_mosaic_rejects_ambiguous_pass(tmp_path, capsys, field, value):
+    row = dict(tile_id='17MPU', product_type='scenes', flight_direction='ASCENDING', track=18,
+               datetime='2026-03-01T00:00:00Z', processing_signature='p_same', cog_path='test.tif')
+    pd.DataFrame([row, {**row, 'tile_id': '17MQU', field: value}]).to_parquet(tmp_path / 'catalog.parquet')
+    code, text = _run(['mosaic_scenes', '--output-dir', str(tmp_path), '--output', str(tmp_path / 'out'),
+                       '--direction', 'ASCENDING', '--date', '2026-03-01'], capsys)
+    assert code != 0 and field in text

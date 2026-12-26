@@ -1245,10 +1245,28 @@ def _write_smonthly_one_track(
     if on_time_conflict == "skip" and zarr_path.exists():
         old = zarr.open_group(str(zarr_path), mode="r")
         skip_months = set(pd.to_datetime(old["time"][:]).strftime("%Y-%m"))
-    valid_months = skip_months & _group_indices_by_period(clean_dates, "monthly").keys()
+    month_groups = _group_indices_by_period(clean_dates, "monthly")
+    valid_months = skip_months & month_groups.keys()
     valid_months.update(_monthly_output_months(locals(), skip_months=skip_months))
     if not valid_months:
         return []
+
+    # df_batch covers one acquisition group, possibly several tracks (e.g. 69_172).
+    # Filter before alignment, retaining the original indices for source tracing.
+    _index_track = _monthly_index_tracks(clean_dates, df_batch, clean_source_rows)
+    month_groups = {
+        month: [
+            i for i in indices
+            if (valid_clean_indices is None or i in valid_clean_indices)
+            and (not restrict_to_group or _index_track.get(i, -1) != -1)
+        ]
+        for month, indices in month_groups.items() if month in valid_months
+    }
+    if clean_source_rows is not None:
+        used = {clean_source_rows[i] for month, indices in month_groups.items()
+                if month not in skip_months for i in indices}
+        df_batch = df_batch[df_batch["_source_row"].isin(used)]
+        n_bursts_track = int(df_batch["jpl_burst_id"].nunique())
 
     # Build band list
     # Core per-pixel bands (written by the main blockwise pass) vs GLCM texture
@@ -1307,7 +1325,7 @@ def _write_smonthly_one_track(
     # n_bursts is no longer in the store name (it is time-varying and would
     # fragment the track); record it as store-level provenance so a filesystem
     # rescan can still recover a burst count for the track.
-    if n_bursts_track:
+    if n_bursts_track and valid_months - skip_months:
         g.attrs['n_bursts'] = int(n_bursts_track)
 
     existing_months: set[str] = set()
@@ -1351,10 +1369,16 @@ def _write_smonthly_one_track(
             "COG/Preview will be generated from Zarr if requested.",
             zarr_path,
         )
-        # Warp cross-grid scenes (other UTM zone / misaligned grid) onto the
-        # master grid once, so the block loop never calls GDAL reproject.
-        # Local rebinding only: the caller's lists stay untouched for the
-        # per-scene writers.
+        # The input batch is shared across track writers. Skip unrelated scenes
+        # and months already served from Zarr without renumbering either band.
+        required = {
+            i for month, indices in month_groups.items()
+            if on_time_conflict != "skip" or month not in existing_months
+            for i in indices
+        }
+        if len(required) < len(clean_dates):
+            final_vv = [src if i in required else None for i, src in enumerate(final_vv)]
+            final_vh = [src if i in required else None for i, src in enumerate(final_vh)]
         if _provenance_tracker is not None:
             final_vv = _provenance_tracker.bind(final_vv, "VV")
             final_vh = _provenance_tracker.bind(final_vh, "VH")
@@ -1394,9 +1418,6 @@ def _write_smonthly_one_track(
         monthly_png_dir.mkdir(parents=True, exist_ok=True)
     monthly_zarr_dir.mkdir(parents=True, exist_ok=True)
 
-    # Group scene indices by month
-    month_groups = _group_indices_by_period(clean_dates, 'monthly')
-
     # Per-month burst provenance (union of the bursts whose acquisitions fall in
     # the month) aggregated from the source burst dataframe. Composites lose the
     # per-acquisition identity, so this records the burst footprint of the month.
@@ -1414,12 +1435,6 @@ def _write_smonthly_one_track(
             _month_pass[_m] = int(_pp[0]) if len(_pp) else None
             _tt = _g['track_number'].dropna().unique()
             _month_track[_m] = int(_tt[0]) if len(_tt) else None
-
-    # Map each clean_dates acquisition index -> relative orbit (track_number),
-    # so the monthly composite can be built per-track and then mosaicked.
-    # Acquisitions with no match (or no df_batch) fall into a single group (-1),
-    # which degrades to the original single-median behaviour.
-    _index_track = _monthly_index_tracks(clean_dates, df_batch, clean_source_rows)
 
     zarr_relpath = zarr_path.relative_to(tile_dir)
 
@@ -1480,7 +1495,7 @@ def _write_smonthly_one_track(
             'month':          month_str,
             'geometry_group_id': geom_group_id,
             'track':         rec_track,
-            'n_bursts':      n_bursts_track or None,
+            'n_bursts':      len(_month_burst_ids.get(month_str, [])) or n_bursts_track or None,
             'n_scenes':      len(burst_indices),
             'jpl_burst_ids': _month_burst_ids.get(month_str),
             'opera_ids':     _month_opera_ids.get(month_str),
@@ -1499,26 +1514,8 @@ def _write_smonthly_one_track(
         catalog_records.append(rec)
 
     for month_str, burst_indices in sorted(month_groups.items()):
-        if month_str not in valid_months:
+        if not burst_indices:
             continue
-        if valid_clean_indices is not None:
-            burst_indices = [i for i in burst_indices if i in valid_clean_indices]
-            if not burst_indices:
-                logger.info(
-                    "Month %s: no QC-passing acquisitions, skipping", month_str
-                )
-                continue
-
-        # Restrict to this acq-group's acquisitions (per-track product files).
-        # df_batch is already filtered to one track_token, so any index that
-        # maps to a real track (!= -1) belongs to this group — this is correct
-        # even for multi-relative-orbit acq groups (e.g. track_token "69_172").
-        if restrict_to_group:
-            burst_indices = [
-                i for i in burst_indices if _index_track.get(i, -1) != -1
-            ]
-            if not burst_indices:
-                continue
 
         _overwrite_pending = False
         if month_str in existing_months:

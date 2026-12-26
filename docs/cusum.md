@@ -9,8 +9,8 @@ for the separately installed dependency and its upstream terms.
 
 ## Separate analysis environment
 
-Use Python 3.12 and S1-GRiTS V4.0.0; the released V3.0.0
-package does not provide this adapter. From the checkout root, create a separate
+Use Python 3.12 and S1-GRiTS V4. The V3.0.0 package does not provide
+this adapter. From the checkout root, create a separate
 environment and activate it before installing:
 
 ```sh

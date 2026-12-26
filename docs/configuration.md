@@ -88,12 +88,20 @@ time:
   months: [6, 7, 8]      # Optional; omit for all 12 months
 ```
 
+Only the listed months are requested. For example, `[1, 3]` selects January
+and March, including the full last UTC day of each month. A failed metadata
+request exhausts its retries before the tile fails. A completed query with
+no matching records for one interval does not block other intervals.
+
 #### Mode B: Full Archive (Auto-Detect Start Date)
 
 ```yaml
 time:
-  full: 2026    # Process from earliest available (~2014) through end of 2026
+  full: 2026    # Through 2026 or the last completed month, whichever comes first
 ```
+
+If the earliest-date probe fails, the workflow searches from 2014 to avoid
+skipping early acquisitions.
 
 #### Future-Month Guard
 
@@ -246,10 +254,13 @@ static_layers:
 
   # ASF RTC-STATIC query controls
   query_batch_size: 50
-  query_max_results: 5000
-  query_max_retries: 5
+  query_max_results: 5000   # Cap per batch, before deduplication
+  query_max_retries: 5      # Total static query attempts, including the first
   query_retry_base_delay: 2.0
 ```
+
+Keep `query_max_results` high enough for all product versions in a batch.
+ASF can report a successful search when it reaches this limit.
 
 `grid_reference: required` is recommended for machine learning: a matching
 dynamic Zarr must exist for every direction/track, and static adopts its CRS,
@@ -546,7 +557,9 @@ The registry does not auto-load a `config/s1grits_products.yaml` from the workin
 - `processing.incomplete_acquisition` — policy for acquisitions with a genuine
   interior gap: `skip` (default), `write` (keep with NoData gap), `abort`.
 - `processing.interior_hole_max_frac` — interior-NoData fraction of the tile
-  above which an acquisition counts as incomplete (default `0.005`).
+  above which an acquisition counts as incomplete (default `0.10`, matching
+  the scenes template). Set `0.005` explicitly to reproduce the earlier
+  implicit threshold. The separate missing-interior-burst check still applies.
 - `processing.require_complete_bursts` — back-compat alias for the `abort`
   policy.
 - `processing.monthly.only` — produce monthly composites without writing the

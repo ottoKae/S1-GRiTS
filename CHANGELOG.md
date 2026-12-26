@@ -5,6 +5,70 @@ versions follow the tags on this repository. Entries before this file was
 introduced are summarised from the merged pull requests; see `git log` for
 the full history.
 
+## 4.1.0 — 2026-12-27
+
+This update improves recovery after interrupted production and preserves
+track identity during incremental writes. Start with the [task index](docs/entry_points.md#tasks)
+or the [4.0.0 upgrade notes](docs/migration_v4.md).
+
+### Production and recovery
+- The default interior NoData threshold now matches the scenes template
+  (`0.10`). Set `processing.interior_hole_max_frac: 0.005` to retain the
+  previous implicit threshold. Existing explicit settings still apply.
+- Scene QC and monthly products use the loaded source rows. Bursts acquired
+  in the same second count once each, and a scene's later bursts contribute
+  to its monthly composite when writing both products. A skipped month
+  keeps its original burst count after an incomplete download. Resuming a FIRST
+  scene with a different recorded source list stops before relabeling existing pixels.
+- Newly created Zarr stores and catalog records use the same grid ID.
+  Existing stores retain their IDs. Static builds, Catalog validation and
+  read-only scene inventories recognize legacy IDs only when they match
+  the same grid.
+- Scene queries retry incomplete ASF responses. A failed date range now fails
+  the tile before downloads begin. A failed empty provenance plan is queried
+  again on restart. Separate month selections exclude intervening months and
+  date-only limits include the last UTC day.
+- A download batch that exhausts its retries now fails the tile and returns
+  a nonzero CLI status. Earlier completed batches remain available on retry.
+  An up-to-date tile with no new observations can still succeed.
+- Tile and global Catalog updates preserve distinct tracks in the same orbit
+  direction, product variants and Zarr groups. Repeating a write replaces the
+  matching record without dropping its neighbours. An unreadable input
+  Catalog blocks replacement of the affected index.
+- Static processing checks individual layers against the reference grid.
+  A completed COG or Zarr layer can supply a missing companion. New writes
+  record completion so an interrupted layer can be retried. An incomplete
+  ASF query or a network error on one burst prevents publishing the affected
+  static group. Resampling and processing signatures follow each track's
+  actual reference grid.
+- Automatic worker limits now reach the scene workers and static processing.
+  Scene downloads use the active dual-polarization quality checks throughout.
+- Cache pruning targets recognized burst entries and partial files. Dry runs
+  report estimates. Failed deletions no longer count as freed space.
+- Blockwise monthly writes align only the required sources for each track
+  and month. Monthly-only builds without provenance tracking reuse the
+  VV alignment from acquisition QC. Windowed reads verify a cached GeoTIFF
+  once, streaming its checksum.
+
+### Inspection, mosaics and maintenance
+- The local monthly derivation tutorial works with the base installation.
+  Virtual views still require the optional Dask dependency.
+- Catalog and tile inspection use the dates of dynamic Catalog records.
+  Static entries remain in the inventory. Inspect the Zarr time axis for
+  dates inside a multi-date store.
+- The two static audit scripts use the same product and group selection as
+  the Cube reader. Batch validation returns nonzero if no monthly record
+  can be checked.
+- `mosaic_scenes` includes both UTC date boundaries, resolves legacy and
+  current COG locations, rejects ambiguous selections and reports skipped
+  groups. Producing no mosaic returns a nonzero status.
+- The bilingual command index groups the existing interfaces by task and
+  identifies their implementation, dependencies and write effects.
+
+Existing YAML files and data layouts remain supported. Check the interior
+NoData threshold above before extending an existing series.
+Upgrading does not repair old Catalogs or rewrite stored observations.
+
 ## 4.0.0 — 2026-11-30
 
 See the [migration guide](docs/migration_v4.md) and

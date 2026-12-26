@@ -15,15 +15,17 @@ from typing import Any, Dict, Union, Optional
 import pandas as pd
 
 
-def generate_coverage_report(output_dir: Union[str, Path]) -> Dict[str, Any]:
+def generate_coverage_report(output_dir: Union[str, Path], *, tile_id=None, direction=None) -> Dict[str, Any]:
     """
     Generate comprehensive coverage report from catalog
 
-    Analyzes catalog.parquet to provide statistics about data coverage,
-    including tile counts, date ranges, temporal gaps, and completeness.
+    Counts distinct months in dynamic record dates. A single record may point
+    to a multi-month asset whose internal time axis is not inspected.
 
     Args:
         output_dir: Output directory containing catalog.parquet
+        tile_id: Optional MGRS tile selection
+        direction: Optional orbit direction
 
     Returns:
         dict: Coverage report with keys:
@@ -38,7 +40,7 @@ def generate_coverage_report(output_dir: Union[str, Path]) -> Dict[str, Any]:
         >>> if report['success']:
         ...     print(f"Total tiles: {report['overall']['tile_count']}")
         ...     for tile in report['tiles']:
-        ...         print(f"{tile['tile_id']}: {tile['completeness']:.1f}% complete")
+        ...         print(f"{tile['tile_id']}: {tile['months']} dated months")
     """
     output_dir = Path(output_dir)
     catalog_path = output_dir / "catalog.parquet"
@@ -50,93 +52,43 @@ def generate_coverage_report(output_dir: Union[str, Path]) -> Dict[str, Any]:
         }
 
     try:
-        # Load catalog
-        df = pd.read_parquet(catalog_path)
-        df['datetime'] = pd.to_datetime(df['datetime'])
-        tile_col = 'tile_id' if 'tile_id' in df.columns else 'mgrs_tile_id'
-
-        # Overall statistics
+        df = _catalog_records(pd.read_parquet(catalog_path), tile_id, direction)
+        if df.empty and tile_id:
+            return {'success': False, 'message': f"No data found for tile {tile_id} {direction or ''}"}
+        stats = _date_stats(df)
         overall = {
             'total_records': len(df),
-            'tile_count': df[tile_col].nunique(),
-            'date_range': (
-                df['datetime'].min().strftime('%Y-%m-%d'),
-                df['datetime'].max().strftime('%Y-%m-%d')
-            ),
-            'total_months': df['datetime'].dt.to_period('M').nunique()
+            'tile_count': df['tile_id'].nunique(),
+            'date_range': stats['date_range'],
+            'total_months': stats['months'],
+            'directions': df['flight_direction'].dropna().unique().tolist(),
         }
 
-        # Add direction info if available
-        if 'direction' in df.columns:
-            overall['directions'] = df['direction'].unique().tolist()
-        elif 'flight_direction' in df.columns:
-            overall['directions'] = df['flight_direction'].unique().tolist()
-
-        # Coverage by tile
         tile_coverage = []
-        direction_col = 'direction' if 'direction' in df.columns else 'flight_direction'
+        for (tile, direction), group in df.groupby(['tile_id', 'flight_direction'], dropna=False):
+            gaps = _month_gaps(group['datetime'])
+            info = {
+                'tile_id': tile,
+                'records': len(group),
+                'months': gaps['present_months'],
+                'expected_months': gaps['total_months'],
+                'missing_months': gaps['missing_months'],
+                'completeness': gaps['completeness'],
+                'start_date': gaps['date_range'][0],
+                'end_date': gaps['date_range'][1],
+                'missing_list': gaps['missing_list'],
+            }
+            if pd.notna(direction):
+                info['direction'] = direction
+            tile_coverage.append(info)
 
-        for tile_id in sorted(df[tile_col].unique()):
-            tile_df = df[df[tile_col] == tile_id]
-
-            if direction_col in df.columns:
-                directions = sorted(tile_df[direction_col].unique())
-            else:
-                directions = [None]
-
-            for direction in directions:
-                if direction is not None:
-                    dir_df = tile_df[tile_df[direction_col] == direction]
-                else:
-                    dir_df = tile_df
-
-                # Calculate date range
-                min_date = dir_df['datetime'].min()
-                max_date = dir_df['datetime'].max()
-
-                # Calculate months
-                months = dir_df['datetime'].dt.to_period('M').unique()
-                month_count = len(months)
-
-                # Calculate expected months (from min to max)
-                expected_months = pd.period_range(
-                    start=min_date.to_period('M'),
-                    end=max_date.to_period('M'),
-                    freq='M'
-                )
-                expected_count = len(expected_months)
-
-                # Find missing months
-                missing_months = set(expected_months) - set(months)
-                missing_count = len(missing_months)
-
-                # Completeness percentage
-                completeness = (month_count / expected_count * 100) if expected_count > 0 else 0
-
-                tile_info = {
-                    'tile_id': tile_id,
-                    'records': len(dir_df),
-                    'months': month_count,
-                    'expected_months': expected_count,
-                    'missing_months': missing_count,
-                    'completeness': completeness,
-                    'start_date': min_date.strftime('%Y-%m'),
-                    'end_date': max_date.strftime('%Y-%m'),
-                    'missing_list': sorted([str(m) for m in missing_months])
-                }
-
-                if direction is not None:
-                    tile_info['direction'] = direction
-
-                tile_coverage.append(tile_info)
-
-        # Temporal gaps analysis
-        tiles_with_gaps = [t for t in tile_coverage if t['missing_months'] > 0]
+        dated = [row for row in tile_coverage if row['months']]
+        tiles_with_gaps = [row for row in dated if row['missing_months']]
         gaps_summary = {
             'total_tiles': len(tile_coverage),
             'tiles_with_gaps': len(tiles_with_gaps),
-            'tiles_complete': len(tile_coverage) - len(tiles_with_gaps),
-            'gap_details': tiles_with_gaps
+            'tiles_complete': len(dated) - len(tiles_with_gaps),
+            'gap_details': tiles_with_gaps,
         }
 
         return {
@@ -159,7 +111,7 @@ def analyze_temporal_gaps(catalog_df: pd.DataFrame, tile_id: Optional[str] = Non
     """
     Analyze temporal gaps in time series
 
-    Identifies missing months in the time series and calculates completeness.
+    Count UTC months represented by dynamic catalog records, without opening assets.
 
     Args:
         catalog_df: Catalog DataFrame with datetime column
@@ -172,7 +124,7 @@ def analyze_temporal_gaps(catalog_df: pd.DataFrame, tile_id: Optional[str] = Non
             - total_months (int): Total months in range
             - present_months (int): Months with data
             - missing_months (int): Number of missing months
-            - completeness (float): Completeness percentage
+            - completeness (float or None): Percentage, unavailable without dated records
             - missing_list (list): List of missing month strings
             - date_range (tuple): (start_date, end_date)
 
@@ -182,70 +134,10 @@ def analyze_temporal_gaps(catalog_df: pd.DataFrame, tile_id: Optional[str] = Non
         >>> if gaps['has_gaps']:
         ...     print(f"Missing {gaps['missing_months']} months")
     """
-    # Filter by tile and direction if specified
-    df = catalog_df.copy()
-    if tile_id:
-        df = df[df['mgrs_tile_id'] == tile_id]
-    if direction:
-        direction_col = 'direction' if 'direction' in df.columns else 'flight_direction'
-        if direction_col in df.columns:
-            df = df[df[direction_col] == direction]
-
-    if len(df) == 0:
-        return {
-            'has_gaps': False,
-            'total_months': 0,
-            'present_months': 0,
-            'missing_months': 0,
-            'completeness': 0.0,
-            'missing_list': [],
-            'date_range': (None, None)
-        }
-
-    # Ensure datetime column
-    if 'datetime' not in df.columns:
-        return {
-            'has_gaps': False,
-            'error': "No datetime column in catalog"
-        }
-
-    df['datetime'] = pd.to_datetime(df['datetime'])
-
-    # Calculate date range
-    min_date = df['datetime'].min()
-    max_date = df['datetime'].max()
-
-    # Calculate present months
-    present_months = df['datetime'].dt.to_period('M').unique()
-    present_count = len(present_months)
-
-    # Calculate expected months
-    expected_months = pd.period_range(
-        start=min_date.to_period('M'),
-        end=max_date.to_period('M'),
-        freq='M'
-    )
-    expected_count = len(expected_months)
-
-    # Find missing months
-    missing_months = set(expected_months) - set(present_months)
-    missing_count = len(missing_months)
-
-    # Completeness
-    completeness = (present_count / expected_count * 100) if expected_count > 0 else 0
-
-    return {
-        'has_gaps': missing_count > 0,
-        'total_months': expected_count,
-        'present_months': present_count,
-        'missing_months': missing_count,
-        'completeness': completeness,
-        'missing_list': sorted([str(m) for m in missing_months]),
-        'date_range': (
-            min_date.strftime('%Y-%m'),
-            max_date.strftime('%Y-%m')
-        )
-    }
+    if 'datetime' not in catalog_df:
+        return {'has_gaps': False, 'error': 'No datetime column in catalog'}
+    df = _catalog_records(catalog_df, tile_id, direction)
+    return _month_gaps(df['datetime'])
 
 
 def get_tile_statistics(catalog_df: pd.DataFrame, tile_id: str) -> Dict[str, Any]:
@@ -272,39 +164,52 @@ def get_tile_statistics(catalog_df: pd.DataFrame, tile_id: str) -> Dict[str, Any
         >>> stats = get_tile_statistics(df, "50RKV")
         >>> print(f"Tile {stats['tile_id']} has {stats['total_records']} records")
     """
-    tile_df = catalog_df[catalog_df['mgrs_tile_id'] == tile_id].copy()
+    tile = _catalog_records(catalog_df, tile_id)
+    if tile.empty:
+        return {'tile_id': tile_id, 'error': 'No data found for this tile'}
 
-    if len(tile_df) == 0:
-        return {
-            'tile_id': tile_id,
-            'error': 'No data found for this tile'
-        }
+    stats = {'tile_id': tile_id, 'total_records': len(tile), **_date_stats(tile)}
+    stats['directions'] = {
+        direction: {'records': len(group), **_date_stats(group)}
+        for direction, group in tile.groupby('flight_direction')
+    }
+    return stats
 
-    tile_df['datetime'] = pd.to_datetime(tile_df['datetime'])
 
-    stats = {
-        'tile_id': tile_id,
-        'total_records': len(tile_df),
-        'date_range': (
-            tile_df['datetime'].min().strftime('%Y-%m-%d'),
-            tile_df['datetime'].max().strftime('%Y-%m-%d')
-        ),
-        'months': tile_df['datetime'].dt.to_period('M').nunique()
+def _catalog_records(df, tile_id=None, direction=None):
+    """Select current or legacy record fields without reading the underlying assets."""
+    aliases = {'tile_id': 'mgrs_tile_id', 'flight_direction': 'direction', 'product_type': 'output_type'}
+    records = pd.DataFrame(index=df.index)
+    for name, legacy in aliases.items():
+        records[name] = df.get(name, df.get(legacy))
+    dates = pd.to_datetime(df['datetime'], format='mixed', utc=True, errors='coerce')
+    records['datetime'] = dates.dt.tz_localize(None).mask(records['product_type'] == 'static')
+    if tile_id:
+        records = records[records['tile_id'] == tile_id]
+    if direction:
+        records = records[records['flight_direction'] == direction]
+    return records
+
+
+def _date_stats(df):
+    dates = df['datetime'].dropna()
+    return {
+        'date_range': (dates.min().date().isoformat(), dates.max().date().isoformat())
+                      if len(dates) else (None, None),
+        'months': dates.dt.to_period('M').nunique(),
     }
 
-    # Per-direction statistics
-    direction_col = 'direction' if 'direction' in tile_df.columns else 'flight_direction'
-    if direction_col in tile_df.columns:
-        stats['directions'] = {}
-        for direction in tile_df[direction_col].unique():
-            dir_df = tile_df[tile_df[direction_col] == direction]
-            stats['directions'][direction] = {
-                'records': len(dir_df),
-                'months': dir_df['datetime'].dt.to_period('M').nunique(),
-                'date_range': (
-                    dir_df['datetime'].min().strftime('%Y-%m-%d'),
-                    dir_df['datetime'].max().strftime('%Y-%m-%d')
-                )
-            }
 
-    return stats
+def _month_gaps(dates):
+    months = pd.PeriodIndex(dates.dropna(), freq='M').unique().sort_values()
+    expected = pd.period_range(months[0], months[-1], freq='M') if len(months) else months
+    missing = expected.difference(months)
+    return {
+        'has_gaps': bool(len(missing)),
+        'total_months': len(expected),
+        'present_months': len(months),
+        'missing_months': len(missing),
+        'completeness': 100 * len(months) / len(expected) if len(expected) else None,
+        'missing_list': missing.astype(str).tolist(),
+        'date_range': (str(months[0]), str(months[-1])) if len(months) else (None, None),
+    }

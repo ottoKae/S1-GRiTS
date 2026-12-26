@@ -8,7 +8,7 @@ import zarr
 from rasterio.transform import Affine
 
 from s1grits import asf_io
-from s1grits.scenes import pipeline, smonthly_writer
+from s1grits.scenes import mosaic, pipeline, smonthly_writer
 
 
 def _native_kwargs(root):
@@ -101,6 +101,47 @@ def test_native_monthly_tracks_keep_same_timestamp_arrays_separate(tmp_path):
         np.testing.assert_allclose(group["VV_dB"][:], expected, atol=1e-6)
         np.testing.assert_allclose(group["VH_dB"][:], expected + 10 * np.log10(0.5), atol=1e-5)
         np.testing.assert_array_equal(group["n_obs"][:], 1)
+
+
+def test_monthly_prewarps_only_pending_qc_sources_per_track(tmp_path, monkeypatch):
+    kwargs = _native_kwargs(tmp_path)
+    kwargs["clean_dates"].append(kwargs["clean_dates"][0])
+    kwargs["clean_source_rows"] = [20, 10, 30]
+    kwargs["df_batch"] = pd.DataFrame({
+        "_source_row": [10, 20, 30], "acq_dt": kwargs["clean_dates"],
+        "track_token": ["18", "120", "18"], "track_number": [18, 120, 18],
+        "jpl_burst_id": ["B001", "B002", "B003"], "opera_id": ["OPERA-1", "OPERA-2", "OPERA-3"],
+        "pass_id": [1, 2, 1], "acq_group_id_within_mgrs_tile": [1, 2, 1],
+    })
+    for band in ("vv", "vh"):
+        arrays, profiles = kwargs[f"final_{band}"], kwargs[f"prof_{band}"]
+        arrays.append(np.full((3, 4), 1000, np.float32))  # failed QC
+        arrays[1][0, 0] = np.nan
+        profiles.append(dict(profiles[0]))
+        for profile, shift in zip(profiles, (0.2, -0.2, 0.2)):
+            profile["transform"] = kwargs["transform"] * Affine.translation(shift, 0)
+
+    warps = []
+    reproject = mosaic.reproject
+
+    def count_warps(*args, **kw):
+        if kw["destination"].shape == (3, 4):  # exclude chunk-sized validity probes
+            warps.append(kw["source"][1, 1])
+        return reproject(*args, **kw)
+
+    monkeypatch.setattr(mosaic, "reproject", count_warps)
+    assert len(smonthly_writer._write_monthly_output_scenes(**kwargs)) == 2
+    for track, index in (("18", 1), ("120", 0)):
+        store = next(tmp_path.rglob(f"*_TK{track}.zarr"))
+        group = zarr.open_group(str(store), mode="r")
+        for band in ("vv", "vh"):
+            expected = 10 * np.log10(kwargs[f"final_{band}"][index])
+            np.testing.assert_allclose(group[f"{band.upper()}_dB"][0], expected, atol=1e-5)
+        np.testing.assert_array_equal(group["n_obs"][0], np.isfinite(kwargs["final_vv"][index]))
+    assert sorted(warps) == [0.5, 1, 50, 100]
+    warps.clear()
+    smonthly_writer._write_monthly_output_scenes(**kwargs)
+    assert not warps
 
 
 def test_native_tracker_receives_catalog_after_pixels_without_stac(tmp_path, monkeypatch):

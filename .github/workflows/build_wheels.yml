@@ -222,6 +222,9 @@ jobs:
           pip install dist/*.whl
           python -c "import s1grits; from s1grits.__version__ import __version__; print(__version__)"
           python -m s1grits --version
+          # The README tutorial must work without development or views extras.
+          python -I tools/create_demo_cube.py --output .test-tmp/demo/input
+          python -I -m s1grits derive_cube --catalog-root .test-tmp/demo/input --item-id demo-scenes --output .test-tmp/demo/mean --start 2026-01-01 --end 2026-03-31T23:59:59Z --features ratio rvi --filter none --monthly mean
 
       - uses: actions/upload-artifact@v4
         with:
