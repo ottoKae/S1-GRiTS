@@ -90,6 +90,15 @@ def test_external_source_store_cannot_contain_derived_output(tmp_path, relative)
     assert (hashes(assets), hashes(catalog)) == before
 
 
+def test_equal_power_rvi_exceeds_one(tmp_path):
+    root = tmp_path/'in'
+    group, vv, _ = source(root)
+    group['VH_dB'][:] = vv
+    _, out = run(root, tmp_path/'out', window=[3, 4, 12, 13])
+    np.testing.assert_allclose(out['Ratio'][:], 1.0, rtol=1e-6)
+    np.testing.assert_allclose(out['RVI'][:], 2.0, rtol=1e-6)
+
+
 @pytest.mark.parametrize('layout', ['tyx', 'yxt'])
 def test_axes(tmp_path, layout):
     root = tmp_path/'in'

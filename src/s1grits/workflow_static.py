@@ -410,6 +410,21 @@ def _build_static_cog(
 # Zarr output — static (time-invariant) 2-D store
 # ---------------------------------------------------------------------------
 
+def _ensure_static_bands(group, band_names, shape, chunks, zarr_path):
+    missing = []
+    for name in dict.fromkeys(band_names):
+        if name not in group:
+            missing.append(name)
+        elif group[name].shape != shape:
+            raise RuntimeError(f"Static band shape mismatch for {name} in {zarr_path}")
+    for name in missing:
+        band = create_zarr_array(
+            group, name, shape=shape, chunks=chunks, dtype='float32',
+            fill_value=np.nan, dimension_names=['y', 'x'],
+        )
+        band.attrs.update({'_ARRAY_DIMENSIONS': ['y', 'x'], 'static_write_complete': False})
+
+
 def _init_zarr_static(
     zarr_path: Path,
     x_coords: np.ndarray,
@@ -441,18 +456,6 @@ def _init_zarr_static(
 
     shape = (len(y_coords), len(x_coords))
 
-    def ensure_bands(group):
-        for name in band_names:
-            if name in group:
-                if group[name].shape != shape:
-                    raise ValueError(f"Static band shape mismatch for {name} in {zarr_path}")
-                continue
-            band = create_zarr_array(
-                group, name, shape=shape, chunks=(chunk_y, chunk_x), dtype='float32',
-                fill_value=np.nan, dimension_names=['y', 'x'],
-            )
-            band.attrs.update({'_ARRAY_DIMENSIONS': ['y', 'x'], 'static_write_complete': False})
-
     if zarr_path.exists():
         try:
             g_check = zarr.open_group(str(zarr_path), mode='r+', zarr_format=3)
@@ -480,7 +483,7 @@ def _init_zarr_static(
                 raise ValueError(f"x-coordinate mismatch for {zarr_path}")
             elif not np.array_equal(np.asarray(g_check['y'][:]), np.asarray(y_coords)):
                 raise ValueError(f"y-coordinate mismatch for {zarr_path}")
-            ensure_bands(g_check)
+            _ensure_static_bands(g_check, band_names, shape, (chunk_y, chunk_x), zarr_path)
             logger.info("[Zarr] Opened existing static store, grid locked %dx%d", z_w, z_h)
             return g_check
         except (KeyError, ValueError) as e:
@@ -525,7 +528,7 @@ def _init_zarr_static(
     _a.attrs['_ARRAY_DIMENSIONS'] = ['x']
     _a = create_zarr_array(g, 'y', data=y_coords, overwrite=True, dimension_names=['y'])
     _a.attrs['_ARRAY_DIMENSIONS'] = ['y']
-    ensure_bands(g)
+    _ensure_static_bands(g, band_names, shape, (chunk_y, chunk_x), zarr_path)
     return g
 
 
@@ -836,9 +839,10 @@ def _process_one_static_group(
     g_zarr = None
     if zarr_path is not None:
         working_path = zarr_path if zarr_path.exists() else zarr_path.with_suffix('.partial')
+        # Adding a layer changes a published store. Validate the reference and method first.
         g_zarr = _init_zarr_static(
             working_path, x_coords, y_coords, target_crs, master_transform,
-            chunk_y, chunk_x, band_names=layers,
+            chunk_y, chunk_x, band_names=[],
         )
         if 'reference_grid_id' in grid_info and (
             str(g_zarr.attrs.get('grid_id')) != grid_info['reference_grid_id']
@@ -854,6 +858,9 @@ def _process_one_static_group(
             grid_info['reference_grid_id'] = canonical
         if not overwrite and g_zarr.attrs.get('resampling_method', method) != method:
             raise RuntimeError(f"Static resampling mismatch for {working_path}. Rebuild with overwrite.")
+        _ensure_static_bands(
+            g_zarr, layers, (len(y_coords), len(x_coords)), (chunk_y, chunk_x), working_path,
+        )
         if working_path != zarr_path:
             # A retry may restore a band directly from a previously written COG.
             g_zarr.attrs['resampling_method'] = method

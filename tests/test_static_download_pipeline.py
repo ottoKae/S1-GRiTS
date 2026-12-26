@@ -91,7 +91,8 @@ def test_static_accepts_only_the_same_grid_from_legacy_scenes(static_group):
     assert reference["grid_id"] == "45496ad4b52f"
     reference["grid_id"] = "unrelated"
     with pytest.raises(RuntimeError, match="grid_id mismatch"):
-        ws._process_one_static_group(**kwargs)
+        ws._process_one_static_group(**dict(kwargs, layers=[*kwargs["layers"], "ls_map"]))
+    assert "ls_map" not in zarr.open_group(result["zarr_path"], mode="r")
 
 
 def test_downloaded_static_layer_is_written_on_reference_grid(static_group):
@@ -176,7 +177,8 @@ def test_different_static_resampling_requires_rebuild(static_group):
     first = ws._process_one_static_group(**kwargs)
     kwargs["config"]["processing"] = {"resampling_method": "bilinear"}
     with pytest.raises(RuntimeError, match="resampling"):
-        ws._process_one_static_group(**kwargs)
+        ws._process_one_static_group(**dict(kwargs, layers=[*kwargs["layers"], "ls_map"]))
+    assert "ls_map" not in zarr.open_group(first["zarr_path"], mode="r")
     assert len(calls) == 1
     kwargs["overwrite"] = True
     assert ws._process_one_static_group(**kwargs)["status"] == "success"
