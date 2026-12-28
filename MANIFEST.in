@@ -1,4 +1,5 @@
 include CHANGELOG.md
+include CITATION.cff
 include README.zh-CN.md
 recursive-include docs *.md
 include tools/release_check.py
@@ -17,6 +18,8 @@ prune docs/_work
 include tests/README.md
 prune tooling
 include assets/workflow.png
+include assets/hong-kong-s1.png assets/hong-kong-s1.zh-CN.png
+include assets/hong-kong-s1-mobile.png assets/hong-kong-s1-mobile.zh-CN.png
 include assets/logo/logo.png
 include assets/logo/logo-dark.png
 prune manuscript_analysis_scripts
