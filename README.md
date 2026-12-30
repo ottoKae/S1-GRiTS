@@ -23,7 +23,7 @@
 
 ---
 
-🛰️ **[S1-GRiTS](https://github.com/ottoKae/S1-GRiTS)** is part of [GRiTS Data Cubes](https://github.com/ottoKae#-grits-data-cubes). Download public Sentinel-1 OPERA RTC bursts from ASF without signing in.
+🛰️ **[S1-GRiTS](https://github.com/ottoKae/S1-GRiTS)** is part of [GRiTS Data Cubes](https://github.com/ottoKae/GRiTS-Resolver). Download public Sentinel-1 OPERA RTC bursts from ASF without signing in.
 
 🌍 Group observations by MGRS tile and track. Keep source IDs and imaging geometry.<br>
 📦 Append acquisitions or monthly composites to Zarr v3 and find them in a Parquet catalog.<br>

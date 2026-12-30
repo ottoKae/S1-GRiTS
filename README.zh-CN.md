@@ -23,7 +23,7 @@
 
 ---
 
-🛰️ **[S1-GRiTS](https://github.com/ottoKae/S1-GRiTS)** 是 [GRiTS Data Cubes](https://github.com/ottoKae#-grits-data-cubes) 系列的雷达工具。可从 ASF 获取公开的 Sentinel-1 OPERA RTC 数据，无需登录。
+🛰️ **[S1-GRiTS](https://github.com/ottoKae/S1-GRiTS)** 是 [GRiTS Data Cubes](https://github.com/ottoKae/GRiTS-Resolver/blob/main/README.zh-CN.md) 系列的雷达工具。可从 ASF 获取公开的 Sentinel-1 OPERA RTC 数据，无需登录。
 
 🌍 按 MGRS 瓦片、升降轨方向和相对轨道组织影像，保留观测来源与成像几何。<br>
 📦 将逐景或月合成产品增量写入 Zarr v3，用 Parquet 目录查找产品。<br>
