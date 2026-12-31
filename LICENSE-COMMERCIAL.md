@@ -1,32 +1,18 @@
-# Commercial licensing
+# Commercial use is prohibited
 
-S1-GRiTS is publicly available under the
-[PolyForm Noncommercial License 1.0.0](LICENSE), which permits any
-**noncommercial** use — academic research, education, personal projects,
-and research by charitable organizations and government institutions —
-including modification and redistribution with attribution.
+The [GRiTS Noncommercial Software License 1.0](LICENSE) allows independent
+noncommercial research, teaching and personal study. This version offers
+no commercial trial or paid licensing option.
 
-**Any commercial use requires a separate commercial license.** Commercial
-use includes, for example: incorporating S1-GRiTS (or derivatives of it)
-into a paid product or service, running it to produce data products that
-are sold or used in a for-profit operation, or offering it as part of a
-hosted service.
+A university can publish independently funded research. It cannot use the
+covered code to supply a client with a custom data cube, map or report for
+payment. An employer may not use it for commercial operations, even
+internally. The same rules apply to contractors and hosted AI agents.
+Previous copies keep the terms they carried. Check those terms separately.
 
-To obtain a commercial license, contact the author through the contact
-options on the [GitHub profile for @ottoKae](https://github.com/ottoKae).
-Do not post confidential commercial details in a public issue.
+## 禁止商用与有偿交付
 
-* **KaeRao / @ottoKae**
-* Please include: your organization, the intended use, and deployment
-  scale (tiles/years processed, users).
-
-Notes:
-
-* The noncommercial license explicitly permits **evaluation**: a company
-  may trial S1-GRiTS internally to assess it before obtaining a
-  commercial license.
-* Releases prior to v2.3.0 were published under Apache-2.0 and remain
-  available under those terms for their recipients.
-* Licensing terms apply to distribution and use; there are no technical
-  (code-level) restrictions — all functionality is identical under both
-  license classes.
+[GRiTS 非商业软件许可 1.0](LICENSE)允许独立的非商业科研、教学和个人学习。
+本版不提供商业试用或付费商用许可。高校可以接受一般科研资助并独立发表成果，
+但不得使用受许可代码为客户有偿制作定制数据立方体、地图或报告。企业内部商业
+运营、转委托和收费智能体服务同样受到限制。旧版请查阅其随附条款。

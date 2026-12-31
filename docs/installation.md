@@ -5,7 +5,9 @@
 Install S1-GRiTS, create a configuration, and validate it before a first run.
 For an existing Cube, start with the [small local tutorial](getting_started_existing_cube_ZH.md).
 
-Install **4.1.0** from PyPI or the matching Git tag using Python 3.12.
+For the current **4.1.1** source, use Python 3.12 and Option B below.
+The [software license](../LICENSE) prohibits commercial use and paid delivery.
+Option A reproduces the earlier 4.1.0 package under its original terms.
 Run `python -m s1grits --version` to confirm the active version.
 See [migration and compatibility](migration_v4.md) for upgrade notes.
 
@@ -21,7 +23,7 @@ See [migration and compatibility](migration_v4.md) for upgrade notes.
 Use a dedicated Python 3.12 environment. S1-GRiTS itself is pure Python and ships
 a universal wheel; its geospatial dependencies contain native libraries.
 
-#### Option A: Install the published package from PyPI
+#### Option A · Reproduce the published 4.1.0 package
 
 ```bash
 # 1. Create dedicated Python 3.12 environment
@@ -38,11 +40,11 @@ pip install "s1grits[web]==4.1.0"
 The base-only form (`pip install s1grits==4.1.0`) remains valid for headless CLI and
 Python API users. Use the `web` extra when `s1grits serve` is required.
 
-#### Option B: Install from source (developers)
+#### Option B · Install the current source
 
 ```bash
-# Skip the clone if you already have the 4.1.0 checkout.
-git clone --branch v4.1.0 --single-branch https://github.com/ottoKae/S1-GRiTS.git
+# Skip the clone if you already have this checkout.
+git clone --branch main --single-branch https://github.com/ottoKae/S1-GRiTS.git
 cd S1-GRiTS
 
 # Create conda environment

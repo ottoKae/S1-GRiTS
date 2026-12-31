@@ -12,7 +12,7 @@
 <p align="center">
   <a href="docs/installation.md"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12"></a>
   <a href="#快速本地体验"><img src="https://img.shields.io/badge/CLI-s1grits-FE7402" alt="s1grits CLI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20NC-27864B" alt="PolyForm Noncommercial 1.0.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GRiTS%20NC%201.0-226476" alt="GRiTS 非商业软件许可 1.0"></a>
 </p>
 <p align="center">
   <a href="#从-asf-数据构建-cube"><img src="https://img.shields.io/badge/OPERA-RTC--S1-042566" alt="OPERA RTC-S1"></a>
@@ -74,7 +74,7 @@ OPERA RTC-S1 via ASF. Contains modified Copernicus Sentinel data 2016–2026.
 
 ### 1. 安装
 
-在 [4.1.0 源码](https://github.com/ottoKae/S1-GRiTS/releases/tag/v4.1.0)根目录使用 **Python 3.12**。Windows、Linux 和 macOS 的环境准备见[安装指南](docs/installation.md)。
+在 `4.1.1` 源码根目录使用 **Python 3.12**。Windows、Linux 和 macOS 的环境准备见[安装指南](docs/installation.md)。
 
 ```sh
 python -m pip install -e .
@@ -275,7 +275,7 @@ python -m s1grits process_scenes --config my_run.yaml
 
 ## 许可与引用
 
-S1-GRiTS 使用 [PolyForm Noncommercial 1.0.0](LICENSE)，商业使用采用单独的[商业许可](LICENSE-COMMERCIAL.md)。
+**[GRiTS 非商业软件许可 1.0](LICENSE)**　自有代码从本版（`4.1.1`）起免费用于非商业科研、教学和个人项目。**禁止商用及有偿交付**，包括高校承接的有偿委托项目、企业内部商业运营和收费 API。旧版及第三方材料保留原有条款。 [适用示例](LICENSE-COMMERCIAL.md)
 
 研究中使用 S1-GRiTS 时，请引用实际使用的软件版本及配套论文。论文目前处于审稿阶段。引用信息见 [CITATION.cff](CITATION.cff)。
 

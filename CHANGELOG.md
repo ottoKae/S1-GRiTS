@@ -5,6 +5,12 @@ versions follow the tags on this repository. Entries before this file was
 introduced are summarised from the merged pull requests; see `git log` for
 the full history.
 
+## Unreleased
+
+- Apply the [GRiTS Noncommercial Software License 1.0](LICENSE) to project-owned
+  code starting with `4.1.1`. Commercial use and paid delivery are
+  prohibited. Prior grants and third-party terms remain in force.
+
 ## 4.1.0 — 2026-12-27
 
 This update improves recovery after interrupted production and preserves
