@@ -1,131 +1,301 @@
-# PolyForm Noncommercial License 1.0.0
+GRiTS Noncommercial Software License 1.0
+License identifier: LicenseRef-GRiTS-Noncommercial-1.0
 
-<https://polyformproject.org/licenses/noncommercial/1.0.0>
+1. Scope
 
-## Acceptance
+Each copyright holder offering software under this license ("Licensor")
+offers the following rights in the portions that holder may license
+("Software"). This license applies to the copy or version that carries it.
+It leaves intact any rights already granted under an earlier license or a
+separate agreement. Retain the terms that accompanied earlier copies.
 
-In order to get any license under these terms, you must agree
-to them as both strict obligations and conditions to all
-your licenses.
+Separately licensed contributions, dependencies, bundled material, data,
+images, publications and services keep their own terms. Nothing here
+changes those terms, transfers ownership, or limits a right or exception
+available to you independently under applicable law.
 
-## Copyright License
+2. Grant
 
-The licensor grants you a copyright license for the
-software to do everything you might do with the software
-that would otherwise infringe the licensor's copyright
-in it for any permitted purpose.  However, you may
-only distribute the software according to [Distribution
-License](#distribution-license) and make changes or new works
-based on the software according to [Changes and New Works
-License](#changes-and-new-works-license).
+Subject to all the conditions below, each Licensor grants you a worldwide,
+nonexclusive, royalty-free license for the term of copyright to use, run,
+study, reproduce, modify and distribute the Software in source or compiled
+form for the purposes in section 3. These conditions apply to any use of the
+Software, including its use within a modified version, automated workflow,
+hosted service or larger system. Exercising a right that requires this
+license signifies acceptance of these conditions.
 
-## Distribution License
+3. Permitted purposes
 
-The licensor grants you an additional copyright license
-to distribute copies of the software.  Your license
-to distribute covers distributing the software with
-changes and new works permitted by [Changes and New Works
-License](#changes-and-new-works-license).
+You may use the Software for personal study and noncommercial personal
+projects, independent noncommercial research, reproducibility, peer review
+and noncommercial teaching. You may publish and share the resulting
+research, subject to the rights in the underlying material.
 
-## Notices
+Ordinary salaries, scholarships, tuition, grants and institutional support
+do not by themselves make a use commercial. Sponsored research is permitted
+when the work is independent, the researchers remain free to publish and
+the sponsor receives no commissioned service, preferential commercial
+access or exclusive result in exchange. Routine grant reporting and
+ordinary scholarly publication are permitted under these conditions.
 
-You must ensure that anyone who gets a copy of any part of
-the software from you also gets a copy of these terms or the
-URL for them above, as well as copies of any plain-text lines
-beginning with `Required Notice:` that the licensor provided
-with the software.  For example:
+4. Commercial use and paid delivery are prohibited
 
-> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+Except for the ordinary academic support described in section 3, you may
+not use the Software for commercial advantage or monetary compensation.
+In particular, you may not:
 
-## Changes and New Works License
+(a) use it to operate a business, support commercial decisions, develop or
+    evaluate a commercial product, or provide a commercial service, even
+    internally or without a separate charge for the Software,
 
-The licensor grants you an additional copyright license to
-make changes and new works based on the software for any
-permitted purpose.
+(b) use it to produce, process, validate or deliver work for a paying
+    customer or to fulfill a paid commission, contract or subcontract,
+    including a data cube, dataset, map, model, analysis, monitoring
+    service, report, software integration or other deliverable, or
 
-## Patent License
+(c) sell, rent or provide paid access to the Software, its functionality
+    or a service using it, including a hosted platform, API or AI agent.
 
-The licensor grants you a patent license for the software that
-covers patent claims the licensor can license, or becomes able
-to license, that you would infringe by using the software.
+These prohibitions apply to direct and indirect compensation, including
+payment in kind, fees bundled with other services and work through an
+intermediary. They apply regardless of who receives payment, whether a
+copy of the Software is delivered, and whether the user is an individual,
+company, university, research institute, nonprofit or public agency.
+Section 3's allowance for ordinary academic support does not authorize
+paid client work. This license grants no right to commercial trials.
 
-## Noncommercial Purposes
+5. Sharing the Software
 
-Any noncommercial purpose is a permitted purpose.
+You may share copies, including modified copies, without charge only for
+the purposes in section 3. Include this license, preserve copyright,
+attribution and third-party notices, and identify your modifications and
+their dates. Keep the covered portions under this license. Do not offer
+recipients broader rights in those portions than you received. Each
+recipient receives the grant directly from the applicable Licensors.
 
-## Personal Uses
+6. Results and reserved rights
 
-Personal use for research, experiment, and testing for
-the benefit of public knowledge, personal study, private
-entertainment, hobby projects, amateur pursuits, or religious
-observance, without any anticipated commercial application,
-is use for a permitted purpose.
+The Licensors claim no ownership of your independent results under this
+license. The restrictions in section 4 govern the purpose for which you
+use the Software, including the creation of a paid deliverable. They do
+not impose this license on independent outputs, on third-party datasets,
+or on other software merely used alongside the Software. Any Software
+included in an output remains subject to this license. No trademark or
+patent rights are granted by this license. All other rights are reserved.
 
-## Noncommercial Organizations
+7. Termination
 
-Use by any charitable organization, educational institution,
-public research organization, public safety or health
-organization, environmental protection organization,
-or government institution is use for a permitted purpose
-regardless of the source of funding or obligations resulting
-from the funding.
+Your rights under this license end automatically if you breach its terms.
+You must stop the activities that relied on this license. Termination does
+not affect the rights of compliant recipients of copies already distributed.
 
-## Fair Use
+8. Disclaimer and limitation of liability
 
-You may have "fair use" rights for the software under the
-law. These terms do not limit them.
+To the maximum extent permitted by law, the Software is supplied "as is",
+without warranties of any kind, including merchantability, fitness for a
+particular purpose, accuracy and noninfringement. To the same extent, the
+Licensors are not liable for any claims, damages or other liability arising
+from the Software or its use, whether in contract, tort or otherwise.
 
-## No Other Rights
+------------------------------------------------------------------------
 
-These terms do not allow you to sublicense or transfer any of
-your licenses to anyone else, or prevent the licensor from
-granting licenses to anyone else.  These terms do not imply
-any other licenses.
+S1-GRiTS  |  Source version 4.1.1
+Copyright is retained by the respective authors and rights holders.
+This version applies the terms above to the project code the Licensors
+are entitled to license. See the distribution history below for scope.
 
-## Patent Defense
+Previous source revision
+5423307e347aa426f81665e7fa64f97497d7aad9
+Previous root license: PolyForm-Noncommercial-1.0.0
+Earlier copies keep their original terms.
 
-If you make any written claim that the software infringes or
-contributes to infringement of any patent, your patent license
-for the software granted under these terms ends immediately. If
-your company makes such a claim, your patent license ends
-immediately for work on behalf of your company.
+Any contributions received solely under PolyForm Noncommercial 1.0.0
+remain governed by their original terms, including the required notices.
+https://polyformproject.org/licenses/noncommercial/1.0.0
+Frozen research snapshots keep their own notices and licenses.
+The attached Apache text preserves the terms for earlier Apache material.
 
-## Violations
+The following notice applies only to material retained under Apache-2.0.
+It offers no alternative license for the newly licensed project code.
 
-The first time you are notified in writing that you have
-violated any of these terms, or done anything with the software
-not covered by your licenses, your licenses can nonetheless
-continue if you come into full compliance with these terms,
-and take practical steps to correct past violations, within
-32 days of receiving notice.  Otherwise, all your licenses
-end immediately.
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
 
-## No Liability
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 
-***As far as the law allows, the software comes as is, without
-any warranty or condition, and the licensor will not be liable
-to you for any damages arising out of these terms or the use
-or nature of the software, under any kind of legal claim.***
+   1. Definitions.
 
-## Definitions
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
 
-The **licensor** is the individual or entity offering these
-terms, and the **software** is the software the licensor makes
-available under these terms.
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
 
-**You** refers to the individual or entity agreeing to these
-terms.
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
 
-**Your company** is any legal entity, sole proprietorship,
-or other kind of organization that you work for, plus all
-organizations that have control over, are under the control of,
-or are under common control with that organization.  **Control**
-means ownership of substantially all the assets of an entity,
-or the power to direct its management and policies by vote,
-contract, or otherwise.  Control can be direct or indirect.
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
 
-**Your licenses** are all the licenses granted to you for the
-software under these terms.
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
 
-**Use** means anything you do with the software requiring one
-of your licenses.
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship made available under
+      the License, as indicated by a copyright notice that is included in
+      or attached to the work (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean, as submitted to the Licensor for inclusion
+      in the Work by the copyright owner or by an individual or Legal Entity
+      authorized to submit on behalf of the copyright owner. For the purposes
+      of this definition, "submitted" means any form of electronic, verbal,
+      or written communication sent to the Licensor or its representatives,
+      including but not limited to communication on electronic mailing lists,
+      source code control systems, and issue tracking systems that are managed
+      by, or on behalf of, the Licensor for the purpose of discussing and
+      improving the Work, but excluding communication that is conspicuously
+      marked or designated in writing by the copyright owner as "Not a
+      Contribution."
+
+      "Contributor" shall mean Licensor and any Legal Entity on behalf of
+      whom a Contribution has been received by the Licensor and incorporated
+      within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a cross-claim
+      or counterclaim in a lawsuit) alleging that the Work or any Contribution
+      incorporated within the Work constitutes direct or contributory patent
+      infringement, then any and all patent licenses granted to You under
+      this License for that Work shall terminate as of the date such
+      litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or Derivative Works
+          a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works that
+          You distribute, all copyright, patent, trademark, and attribution
+          notices from the Source form of the Work, excluding those notices
+          that do not pertain to any part of the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, You must include a readable copy of the attribution
+          notices contained within such NOTICE file, in at least one of the
+          following places: within a NOTICE text file distributed as part of
+          the Derivative Works; within the Source form or documentation, if
+          provided along with the Derivative Works; or, within a display
+          generated by the Derivative Works, if and wherever such third-party
+          notices normally appear. The contents of the NOTICE file are for
+          informational purposes only and do not modify the License. You may
+          add Your own attribution notices within Derivative Works that You
+          distribute, alongside or as an addendum to the NOTICE text from the
+          Work, provided that such additional attribution notices cannot be
+          construed as modifying the License.
+
+      You may add Your own license statement for Your modifications and may
+      provide additional grant of rights to use, copy, modify, merge, publish,
+      distribute, sublicense, and/or sell copies of the Software, and to
+      permit persons to whom the Software is furnished to do so.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or reproducing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or exemplary damages of any character arising as a result
+      of this License or out of the use or inability to use the Work
+      (including but not limited to damages for loss of goodwill, work
+      stoppage, computer failure or malfunction, or all other commercial
+      damages or losses), even if such Contributor has been advised of the
+      possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer, and
+      charge a fee for, acceptance of support, warranty, indemnity, or
+      other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf of
+      any other Contributor, and only if You agree to indemnify, defend,
+      and hold each Contributor harmless for any liability incurred by,
+      or claims asserted against, such Contributor by reason of your
+      accepting any warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   Copyright 2026 KaeRao
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.

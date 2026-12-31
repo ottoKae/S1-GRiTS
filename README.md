@@ -12,7 +12,7 @@
 <p align="center">
   <a href="docs/installation.md"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12"></a>
   <a href="#quick-local-example"><img src="https://img.shields.io/badge/CLI-s1grits-FE7402" alt="s1grits CLI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20NC-27864B" alt="PolyForm Noncommercial 1.0.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GRiTS%20NC%201.0-226476" alt="GRiTS Noncommercial Software License 1.0"></a>
 </p>
 <p align="center">
   <a href="#build-a-cube-from-asf-data"><img src="https://img.shields.io/badge/OPERA-RTC--S1-042566" alt="OPERA RTC-S1"></a>
@@ -74,7 +74,7 @@ After installation, try the workflow offline with four synthetic dates on a 4 ×
 
 ### 1. Install
 
-Use **Python 3.12** at the root of the [4.1.0 source checkout](https://github.com/ottoKae/S1-GRiTS/releases/tag/v4.1.0). See [installation](docs/installation.md) for Windows, Linux and macOS.
+Use **Python 3.12** at the root of the `4.1.1` source checkout. See [installation](docs/installation.md) for Windows, Linux and macOS.
 
 ```sh
 python -m pip install -e .
@@ -275,7 +275,7 @@ Start with the [documentation index](docs/README.md). It groups guides by instal
 
 ## License & Citation
 
-S1-GRiTS is available under [PolyForm Noncommercial 1.0.0](LICENSE), with a separate [commercial license](LICENSE-COMMERCIAL.md).
+**[GRiTS Noncommercial Software License 1.0](LICENSE)**　Starting with `4.1.1`, project-owned code is free for noncommercial research, teaching and personal projects. **Commercial use and paid delivery are prohibited**, including paid client work by universities, internal business use and paid APIs. Earlier versions and third-party materials retain their original terms. [Examples](LICENSE-COMMERCIAL.md)
 
 When using S1-GRiTS in research, cite the software version you used and the companion manuscript, currently under review. Citation metadata is provided in [CITATION.cff](CITATION.cff).
 
